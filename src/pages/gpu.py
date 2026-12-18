@@ -119,6 +119,10 @@ def _read_supergfxctl_state():
             "attributes": {}, "commands": commands, "pending": pending, "action": action}, None
 
 
+def shutdown_gpu_worker():
+    _gpu_switch_executor.shutdown(wait=False, cancel_futures=True)
+
+
 class GpuPage:
     def build_gpu(self):
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -269,10 +273,12 @@ class GpuPage:
         )
 
     def _finish_gpu_state_refresh(self, future):
+        if getattr(self, "closed_for_updates", False):
+            return GLib.SOURCE_REMOVE
         try:
             state, error = future.result()
-        except Exception as error:
-            state, error = None, str(error)
+        except Exception as exc:
+            state, error = None, str(exc)
         self.gpu_state_refresh_in_progress = False
         self._apply_gpu_state(state, error)
         return GLib.SOURCE_REMOVE
@@ -386,6 +392,8 @@ class GpuPage:
         )
 
     def _finish_gpu_switch(self, future, mode, card_title):
+        if getattr(self, "closed_for_updates", False):
+            return GLib.SOURCE_REMOVE
         self.gpu_switch_in_progress = False
         try:
             result = future.result()
@@ -453,6 +461,8 @@ class GpuPage:
         future.add_done_callback(lambda completed: GLib.idle_add(self._finish_gpu_session_action, completed))
 
     def _finish_gpu_session_action(self, future):
+        if getattr(self, "closed_for_updates", False):
+            return GLib.SOURCE_REMOVE
         try:
             result = future.result()
             if result.returncode != 0:

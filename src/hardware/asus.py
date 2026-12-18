@@ -84,7 +84,11 @@ def set_prop(name, variant):
 
 
 def read_profile():
-    value = int_or_none(get_prop("PlatformProfile"))
+    return profile_from_value(get_prop("PlatformProfile"))
+
+
+def profile_from_value(raw_value):
+    value = int_or_none(raw_value)
     if value is not None:
         return PROFILE_VALUES.get(value, "Unknown")
     raw = text("/sys/firmware/acpi/platform_profile", "Unknown")

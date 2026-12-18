@@ -80,6 +80,7 @@ def estimate_battery_minutes(status, current, full, rate):
 
 def read_battery_state():
     batteries = []
+    capacity_only = []
     for battery_path in sorted(glob.glob("/sys/class/power_supply/BAT*")):
         capacity = int_or_none(text(os.path.join(battery_path, "capacity"), ""))
         status = text(os.path.join(battery_path, "status"), "Unknown").strip().title()
@@ -93,6 +94,8 @@ def read_battery_state():
         full = energy_full if energy_now is not None else charge_full
         rate = power_now if energy_now is not None else current_now
         if remaining is None or full is None or full <= 0:
+            if capacity is not None and 0 <= capacity <= 100:
+                capacity_only.append((capacity, status))
             continue
         batteries.append({
             "capacity": capacity,
@@ -104,6 +107,8 @@ def read_battery_state():
             "unit": "energy" if energy_now is not None else "charge",
         })
     if not batteries:
+        if capacity_only:
+            return (*capacity_only[0], None)
         return None, "Unknown", None
 
     units = {item["unit"] for item in batteries}
@@ -513,6 +518,23 @@ def _classify_gpu(device_path):
     return "unknown"
 
 
+def _nvidia_state(devices):
+    """Avoid waking a suspended card, including systems without NVIDIA DRM."""
+    cards = [path for path, vendor in devices if vendor == "nvidia"]
+    if not cards:
+        cards = [os.path.join("/sys/bus/pci/devices", os.path.basename(path))
+                 for path in glob.glob("/proc/driver/nvidia/gpus/*")
+                 if re.fullmatch(r"[0-9a-fA-F:.]+", os.path.basename(path))]
+    if not cards:
+        return "absent"
+    # nvidia-smi can probe every GPU, so skip even if only one is asleep.
+    for card in cards:
+        status = text(os.path.join(card, "power/runtime_status"), "")
+        if status in ("suspended", "suspending", "resuming"):
+            return "sleeping"
+    return "available"
+
+
 def gpu_telemetry():
     """Read available GPU sensors, preferring discrete over integrated."""
     global _nvidia_gpu_cache, _nvidia_gpu_cache_time
@@ -534,8 +556,14 @@ def gpu_telemetry():
     # 2: Intel (integrated)
     # 3: Unknown
     candidates = []
-    for device in sorted(glob.glob("/sys/class/drm/card*/device")):
-        vendor = _classify_gpu(device)
+    devices = [(path, _classify_gpu(path)) for path in sorted(glob.glob("/sys/class/drm/card*/device"))
+               if re.fullmatch(r"card[0-9]+", os.path.basename(os.path.dirname(path)))]
+    nvidia_state = _nvidia_state(devices)
+    if nvidia_state == "sleeping":
+        _nvidia_gpu_cache = None
+    for device, vendor in devices:
+        if vendor == "nvidia" and nvidia_state == "sleeping":
+            continue
         priority = 0 if vendor == "nvidia" else (1 if vendor == "amd" else (2 if vendor == "intel" else 3))
         frequency = int_or_none(text(os.path.join(device, "gt_cur_freq_mhz"), ""))
         if frequency is None:
@@ -581,7 +609,7 @@ def gpu_telemetry():
         except Exception:
             nvidia = None
         _nvidia_gpu_future = None
-        if nvidia is not None and nvidia.returncode == 0 and nvidia.stdout.strip():
+        if nvidia_state == "available" and nvidia is not None and nvidia.returncode == 0 and nvidia.stdout.strip():
             fields = [part.strip() for part in nvidia.stdout.splitlines()[0].split(",")]
             try:
                 if len(fields) >= 5:
@@ -600,10 +628,11 @@ def gpu_telemetry():
                         "memory_total": float(fields[4]) * 1_048_576,
                         "power": power_draw,
                     }
-                    _nvidia_gpu_cache_time = now
+                    _nvidia_gpu_cache_time = _nvidia_gpu_last_started
             except ValueError:
                 pass
-    if _nvidia_gpu_future is None and now - _nvidia_gpu_last_started >= 4:
+    if (nvidia_state == "available" and _nvidia_gpu_future is None
+            and now - _nvidia_gpu_last_started >= 4 and shutil.which("nvidia-smi")):
         _nvidia_gpu_last_started = now
         _nvidia_gpu_future = _nvidia_gpu_executor.submit(_query_nvidia_gpu)
     # Never let a successful old sample mask unavailable hardware forever.
@@ -659,7 +688,7 @@ def read_disk_active_ms():
 
 def top_processes(limit=10):
     """List active applications and processes by CPU and resident memory."""
-    result = command(["ps", "-eo", "pid=,comm=,pcpu=,rss="])
+    result = command(["ps", "-eo", "pid=,comm=,pcpu=,rss="], timeout=3)
     if result.returncode != 0:
         return []
     processes = []
@@ -760,7 +789,7 @@ def gpu_names():
             value = re.sub(r"\s*/\s*", " ", value)
             return " ".join(value.split()).strip(" -/")
 
-        result = command(["lspci"])
+        result = command(["lspci"], timeout=3)
         if result.returncode == 0:
             for line in result.stdout.splitlines():
                 low = line.lower()
