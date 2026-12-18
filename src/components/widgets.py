@@ -74,15 +74,23 @@ def page_heading(kicker, title, subtitle):
 
 
 def section_header(icon_name, title, subtitle):
-    row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+    row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
     row.add_css_class("section-header")
+    category = {
+        "Scenario Profiles": "ASSISTANT", "Game Library": "ASSISTANT",
+        "Settings": "PREFERENCES", "Update Center": "SUPPORT",
+    }.get(title, "DEVICE")
+    mark = Gtk.Box(spacing=8)
     icon = Gtk.Image.new_from_icon_name(icon_name)
-    icon.set_pixel_size(26)
-    row.append(icon)
-    copy = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-    copy.append(label(title, "section-name"))
-    copy.append(label(subtitle, "section-copy"))
-    row.append(copy)
+    icon.set_pixel_size(15)
+    mark.append(icon)
+    mark.append(label(category, "kicker"))
+    row.append(mark)
+    row.append(label(title, "section-name"))
+    detail = label(subtitle, "section-copy")
+    detail.set_max_width_chars(52)
+    detail.set_halign(Gtk.Align.START)
+    row.append(detail)
     return row
 
 
@@ -100,3 +108,31 @@ def adaptive_pair(scroll, left, right, breakpoint=780):
     adjustment.connect("notify::page-size", resize)
     resize(adjustment)
     return pair
+
+
+def screen(icon, title, detail):
+    scroll = Gtk.ScrolledWindow(vexpand=True)
+    scroll.add_css_class("main-content")
+    content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+    content.add_css_class("section-body")
+    content.append(section_header(icon, title, detail))
+    scroll.set_child(content)
+    return scroll, content
+
+
+def panel():
+    card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    card.add_css_class("suite-panel")
+    return card
+
+
+def action(title, callback, *args, primary=False):
+    button = Gtk.Button(label=title)
+    button.add_css_class("suite-primary" if primary else "suite-action")
+    button.connect("clicked", callback, *args)
+    return button
+
+
+def clear_children(container):
+    while child := container.get_first_child():
+        container.remove(child)

@@ -9,7 +9,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, GLib, Gtk
 
 from config import DEVICE_MONITOR_REFRESH_SECONDS
-from components.widgets import label, section_header
+from components.widgets import label, section_header, panel
 from hardware.asus import fan_hwmon, fan_read, rpm
 from hardware.system import (
     cpu_freq_ghz, cpu_max_freq_ghz, cpu_model, cpu_topology, cpu_usage_percent,
@@ -100,6 +100,19 @@ class DevicePage:
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
         page.set_margin_top(8)
         page.set_margin_bottom(12)
+
+        stats = Gtk.Box(spacing=10, homogeneous=True)
+        self.live_stats = {}
+        for key, title in (("cpu_usage", "CPU LOAD"), ("gpu_usage", "GPU LOAD"),
+                           ("memory_usage", "MEMORY"), ("cpu_temperature", "CPU TEMP")):
+            block = panel()
+            block.add_css_class("monitor-stat")
+            block.append(label(title, "kicker"))
+            value = label("—", "readout")
+            block.append(value)
+            self.live_stats[key] = value
+            stats.append(block)
+        page.append(stats)
 
         # ── Toolbar: recording status, level, time view, record button ──
         toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
@@ -270,7 +283,7 @@ class DevicePage:
         overview_status = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
         overview_status.set_halign(Gtk.Align.END)
         overview_status.append(label("DEVICE STATUS", "device-details-overview-label"))
-        overview_status.append(label("CONNECTED", "device-details-overview-status"))
+        overview_status.append(label("LOCAL", "device-details-overview-status"))
         overview.append(overview_status)
         page.append(overview)
 
@@ -713,7 +726,10 @@ class DevicePage:
                 self.device_chart.queue_draw()
 
         for key, value in values.items():
-            self.device_metric_values[key].set_text(self._format_metric(key, value))
+            formatted = self._format_metric(key, value)
+            self.device_metric_values[key].set_text(formatted)
+            if key in self.live_stats:
+                self.live_stats[key].set_text(formatted)
         if self.device_recording:
             elapsed = int(now - self.device_recording_started)
             minutes, seconds = divmod(elapsed, 60)

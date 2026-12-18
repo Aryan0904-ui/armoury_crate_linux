@@ -1,4 +1,5 @@
 """Application-wide GTK styling."""
+from pathlib import Path
 from typography import FONT_FAMILY, FONT_SIZES
 
 CSS = b"""
@@ -204,14 +205,19 @@ window levelbar.ac-level block { min-height: 4px; border: none; border-radius: 2
 window levelbar.ac-level block.filled { background: linear-gradient(90deg, #8a63ff, #ff4059); }
 
 /* Secondary pages share the dashboard's textured headers and graphite surfaces. */
-window .section-body { padding: 16px 18px 22px; }
+window .section-body { padding: 16px 22px 28px; background: #08090c; }
 window .section-header {
-    padding: 16px 18px;
-    background: repeating-linear-gradient(135deg, #0b0c0f, #0b0c0f 4px, #101115 4px, #101115 6px);
-    border: 1px solid #363a42; border-left: 3px solid #ff334f;
+    min-height: 100px; padding: 18px 24px;
+    background-color: #09090c;
+    background-image: linear-gradient(90deg, #101116 0%, rgba(13,14,19,.95) 32%, rgba(12,13,18,.05) 85%), url("__CHASSIS__");
+    background-repeat: no-repeat;
+    background-size: cover;
+    background-position: center;
+    border: 1px solid #303139; border-left: 3px solid #ff254c;
 }
 window .section-header image, window .control-row image { color: #ff536a; }
-window .section-name { color: #fafafa; font-size: 22px; font-weight: 800; }
+window .section-name { color: #ffffff; font-size: 27px; font-weight: 800; letter-spacing: -.4px; }
+window .section-header .section-copy { color: #d3d6de; text-shadow: 0 1px 3px #000; }
 window .section-copy, window .gpu-mode-description, window .battery-mode-description,
 window .lighting-description { color: #adb4c0; font-size: 12px; }
 window .section-body button:focus-visible { outline: 2px solid #ff8696; outline-offset: 1px; }
@@ -306,8 +312,58 @@ window .battery-live-indicator { color: #72dcaa; font-size: 10px; font-weight: 8
 window .battery-live-grid { margin-top: 8px; }
 window .battery-live-item { padding: 5px 8px; border-left: 1px solid #353941; }
 window .battery-live-value { font-size: 13px; font-weight: 700; }
+
+/* Controls for the device and assistant workspaces. */
+window .sidebar { background: #0b0c0f; padding: 8px 6px; border-right: 1px solid #292b31; }
+window button.nav { padding: 2px 9px; min-height: 38px; border-radius: 2px; }
+window button.nav:checked { background: linear-gradient(90deg, #42111e, #171016); border-left: 3px solid #ff2449; }
+window button.nav:checked image { color: #ff526c; }
+window .section-body .kicker { font-size: 10px; letter-spacing: 1.6px; font-weight: 800; color: #ff6078; }
+window .section-body .readout { color: #fcfdff; font-size: 23px; font-weight: 800; }
+window .suite-panel {
+    background: linear-gradient(124deg, #1c1e25, #111217);
+    border: 1px solid #343640; border-radius: 3px; padding: 17px;
+}
+window .suite-row { padding: 9px 0; }
+window .suite-row:not(:first-child) { border-top: 1px solid #343640; }
+window .suite-panel .control-title { font-size: 16px; }
+window .section-body .control-state-text { font-size: 14px; color: #e1e3ea; font-weight: 700; }
+window .section-body button.suite-primary, window .section-body button.suite-action {
+    min-height: 32px; padding: 3px 14px; border-radius: 2px;
+    font-size: 12px; font-weight: 750; background: #23262e;
+    border: 1px solid #474b58; box-shadow: none; color: #f9f9fa;
+}
+window .section-body button.suite-primary { background: #c81638; border-color: #fa3255; }
+window .section-body button.suite-primary:hover { background: #e61a42; }
+window .section-body button.suite-action:hover { background: #30333e; border-color: #7f8492; }
+window .section-body button.suite-primary:disabled, window .section-body button.suite-action:disabled { opacity: .48; }
+window .section-body entry, window .section-body dropdown > button {
+    background: #101116; border-radius: 3px; border: 1px solid #393c45;
+    padding: 4px 9px; min-height: 30px; color: #f3f4f7;
+}
+window .section-body flowboxchild { padding: 0; }
+window .section-body .monitor-stat { padding: 12px 16px; border-top: 2px solid #fa254e; }
+window .section-body .monitor-stat:nth-child(2) { border-top-color: #9b7bff; }
+window .section-body .monitor-stat:nth-child(3) { border-top-color: #59cde5; }
+window .section-body .monitor-stat:nth-child(4) { border-top-color: #fa9e53; }
+window .monitor-stat .kicker { color: #adb3c1; }
+window .section-body .shortcut-copy { padding: 10px 4px; }
+window button.shortcut-gpu { background: linear-gradient(120deg, #21141d, #111218); border-top: 2px solid #ff3255; }
+window button.shortcut-lighting { background: linear-gradient(120deg, #1d182b, #111218); border-top: 2px solid #9978ff; }
+window button.shortcut-lighting .shortcut-value { color: #bdacff; }
+window .section-body .lighting-effects-panel { background: linear-gradient(150deg, #15151d, #0d0d11); }
+window .section-body button.lighting-effect-button:checked { border-color: #ff3a61; background: #361422; }
+window .section-body button.battery-mode-card { padding: 15px 18px; }
+window .section-body button.battery-limit-60.active { background: linear-gradient(110deg, #14271e, #0d1413); border-color: #58c17d; box-shadow: inset 3px 0 #58c17d; }
+window .section-body button.battery-limit-80.active { background: linear-gradient(110deg, #112633, #0c131a); border-color: #37bee3; box-shadow: inset 3px 0 #37bee3; }
+window .section-body button.battery-limit-100.active { background: linear-gradient(110deg, #302316, #161310); border-color: #f3ae49; box-shadow: inset 3px 0 #f3ae49; }
+window .section-body .battery-mode-card.active .battery-mode-radio, window .section-body .battery-mode-card.active .battery-mode-caption { color: #f5f6fa; }
+window .gpu-mode-card .gpu-symbol { color: #ccd2dd; }
+window .gpu-mode-card.active .gpu-symbol { color: #ff365e; }
+window .gpu-mode-card.pending .gpu-symbol { color: #efb65b; }
 """
 
+CSS = CSS.replace(b"__CHASSIS__", (Path(__file__).resolve().parent / "art" / "chassis.jpg").as_uri().encode("ascii"))
 CSS = CSS.replace(b"__FONT_FAMILY__", FONT_FAMILY.encode("ascii"))
 for _role, _size in FONT_SIZES.items():
     _placeholder = f"__FONT_SIZE_{_role.upper()}__".encode("ascii")

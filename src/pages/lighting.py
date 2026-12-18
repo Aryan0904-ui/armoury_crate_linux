@@ -49,10 +49,10 @@ class LightingPage:
         effects_panel.add_css_class("lighting-effects-panel")
         effects_panel.set_hexpand(True)
         self.keyboard_preview = Gtk.DrawingArea()
-        self.keyboard_preview.set_content_height(154)
+        self.keyboard_preview.set_content_height(182)
         self.keyboard_preview.set_draw_func(self.draw_keyboard_preview)
         self.keyboard_preview.set_tooltip_text("Colour preview only. Key layout and effects vary by model.")
-        effects_panel.append(label("Keyboard preview", "dashboard-module-title"))
+        effects_panel.append(label("Keyboard preview", "control-title"))
         effects_panel.append(self.keyboard_preview)
         effects_panel.append(self._lighting_section_header(
             "applications-graphics-symbolic", "Aura effects",
@@ -116,7 +116,7 @@ class LightingPage:
         settings.add_css_class("lighting-settings")
         settings_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         settings_header.append(self._lighting_icon("emblem-system-symbolic", "preferences-system-symbolic", 18))
-        settings_header.append(label("SETTINGS", "lighting-settings-heading"))
+        settings_header.append(label("EFFECT SETTINGS", "kicker"))
         settings.append(settings_header)
         self.selected_effect_title = label("Static", "lighting-selected-effect")
         settings.append(self.selected_effect_title)
@@ -232,7 +232,10 @@ class LightingPage:
                 cr.rectangle(x + .07, y + .07, size - .14, .86)
                 cr.set_source_rgb(.075, .082, .098)
                 cr.fill_preserve()
-                cr.set_source_rgba(*rgb, .18 + .82 * level)
+                if level:
+                    cr.set_source_rgba(*rgb, level)
+                else:
+                    cr.set_source_rgb(.23, .24, .27)
                 cr.set_line_width(.055)
                 cr.stroke()
                 cr.rectangle(x + size / 2 - .11, y + .45, .22, .1)
@@ -429,6 +432,10 @@ class LightingPage:
         if self.syncing_brightness:
             return
         if value == self.last_brightness_level:
+            return
+        if self.jobs.busy("scenario"):
+            self.refresh_lighting_state()
+            self.toast("Wait for the scenario to finish applying.")
             return
         self.last_brightness_level = value
         self.brightness_feedback.set_text(f"Setting keyboard backlight to {titles[value].lower()}…")

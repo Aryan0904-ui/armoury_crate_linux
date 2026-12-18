@@ -8,7 +8,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from config import (
     CHARGE_LIMITS, PPD_IFACE, PPD_NAME, PPD_PATH,
-    PROFILE_IDS, TELEMETRY_REFRESH_SECONDS,
+    PROFILE_IDS,
 )
 from components.widgets import asus_image, label, page_heading
 from hardware.jobs import HardwareJobs
@@ -22,7 +22,9 @@ from hardware.system import (
     disk_usage, gpu_memory_freq_mhz, gpu_names, gpu_telemetry,
     pretty_product_name, read_battery_state, read_memory, read_thermal, text,
 )
-from styles import CSS
+from preferences import Preferences
+from pages.library import LibraryPages
+from pages.utilities import Utilities
 from pages.dashboard import DashboardPage
 from pages.device import DevicePage
 from pages.battery import BatteryPage
@@ -30,7 +32,7 @@ from pages.lighting import LightingPage
 from pages.gpu import GpuPage
 from pages.system_configuration import SystemConfigurationPage
 
-SIDEBAR_EXPANDED_WIDTH = 130
+SIDEBAR_EXPANDED_WIDTH = 198
 SIDEBAR_COLLAPSED_WIDTH = 68
 
 
@@ -41,6 +43,8 @@ class ArmouryWindow(
     LightingPage,
     GpuPage,
     SystemConfigurationPage,
+    LibraryPages,
+    Utilities,
     Gtk.ApplicationWindow,
 ):
     def __init__(self, app):
@@ -54,7 +58,10 @@ class ArmouryWindow(
         self.sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.sidebar.set_size_request(SIDEBAR_EXPANDED_WIDTH, -1)
         self.sidebar.add_css_class("sidebar")
-        root.append(self.sidebar)
+        rail = Gtk.ScrolledWindow()
+        rail.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        rail.set_child(self.sidebar)
+        root.append(rail)
         self.sidebar_collapsed = False
         self.sidebar_labels = []
         self.sidebar_nav_boxes = []
@@ -84,10 +91,9 @@ class ArmouryWindow(
         self.set_titlebar(header)
         self.jobs = HardwareJobs(GLib.idle_add, self.toast)
         self.closed_for_updates = False
+        self.prefs = Preferences(GLib.get_user_config_dir())
         self.build_pages()
-        self.telemetry_timer_id = GLib.timeout_add_seconds(
-            max(1, round(TELEMETRY_REFRESH_SECONDS)), self.refresh_timer
-        )
+        self.start_status_timer()
         self.refresh()
         self.jobs.submit("graphics detection", gpu_names, self._show_graphics)
 
@@ -104,8 +110,10 @@ class ArmouryWindow(
 
     def add_page(self, name, title, icon_file, fallback_icon, builder):
         button = Gtk.ToggleButton()
+        if self.nav_buttons:
+            button.set_group(self.nav_buttons["home"])
         box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, halign=Gtk.Align.FILL)
-        icon = asus_image(icon_file, fallback_icon, 14)
+        icon = asus_image(icon_file, fallback_icon, 20)
         if icon is not None:
             box.append(icon)
         nav_label = Gtk.Label(label=title, xalign=0)
@@ -138,28 +146,28 @@ class ArmouryWindow(
         brand.append(menu)
         self.sidebar.append(brand)
         self.sidebar.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
-        section_label = label("DEVICE", "nav-section")
-        device_label = label(pretty_product_name(text("/sys/class/dmi/id/product_name", "ASUS laptop")), "subtle")
-        device_label.set_wrap(False)
-        device_label.set_ellipsize(3)
-        device_label.set_hexpand(True)
-        self.sidebar.append(section_label)
-        self.sidebar.append(device_label)
-        self.sidebar_labels.extend([section_label, device_label])
-        self.sidebar.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
-        self.add_page("home", "Home", "ic_laptop.svg", "computer-symbolic", self.build_home)
-        self.add_page("device", "Device", "ic_laptop.svg", "computer-symbolic", self.build_device)
+        self.add_page("home", "Home", None, "go-home-symbolic", self.build_home)
+        self.add_page("device", "Device", None, "utilities-system-monitor-symbolic", self.build_device)
         self.add_page("system", "System Configuration", None, "preferences-system-symbolic", self.build_system_configuration)
-        self.add_page("battery", "Battery", None, "battery-symbolic", self.build_battery)
-        self.nav_buttons["home"].set_active(True)
+        self.add_page("battery", "Battery Care", None, "battery-symbolic", self.build_battery)
+        self.add_page("display", "Display Settings", None, "video-display-symbolic", self.build_display)
+        self.add_page("audio", "Audio", None, "audio-volume-high-symbolic", self.build_audio)
+        self.sidebar.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
+        self.add_page("library", "Game Library", None, "applications-games-symbolic", self.build_library)
+        self.add_page("scenarios", "Scenario Profiles", None, "view-list-symbolic", self.build_scenarios)
         self.sidebar.append(Gtk.Box(vexpand=True))
-        footer = label("Live status · 4 sec refresh", "footer")
+        self.add_page("updates", "Update Center", None, "software-update-available-symbolic", self.build_updates)
+        self.add_page("settings", "Settings", None, "emblem-system-symbolic", self.build_settings)
+        self.nav_buttons["home"].set_active(True)
+        footer = self.status_footer = label("", "footer")
         footer.set_wrap(False)
         footer.set_ellipsize(3)
         self.sidebar.append(footer)
         self.sidebar_labels.append(footer)
         self.sidebar.set_margin_bottom(20)
-        menu.set_active(True)
+        menu.set_active(not self.prefs.expanded)
+        if self.prefs.expanded:
+            self.on_sidebar_toggle(menu)
 
     def draw_sidebar_hamburger(self, _area, context, width, height):
         context.set_source_rgba(.88, .91, .96, .95)
@@ -175,7 +183,7 @@ class ArmouryWindow(
         self.sidebar_collapsed = button.get_active()
         width = SIDEBAR_COLLAPSED_WIDTH if self.sidebar_collapsed else SIDEBAR_EXPANDED_WIDTH
         self.sidebar.set_size_request(width, -1)
-        self.sidebar.set_spacing(12 if self.sidebar_collapsed else 6)
+        self.sidebar.set_spacing(3)
         button.set_tooltip_text("Expand navigation" if self.sidebar_collapsed else "Collapse navigation")
         for widget in self.sidebar_labels:
             widget.set_visible(not self.sidebar_collapsed)
@@ -188,6 +196,7 @@ class ArmouryWindow(
         self.stack.set_visible_child_name(name)
         if hasattr(self, "telemetry_timer_id"):
             self.refresh()
+            self.visit_page(name)
             if name == "device":
                 self.refresh_device_monitor(force=True)
         if name == "system":
@@ -197,9 +206,6 @@ class ArmouryWindow(
             elif tab == "gpu":
                 self.refresh_gpu_state()
         self.header_title.set_text("Armoury Crate")
-        for key, other in self.nav_buttons.items():
-            if key != name and other.get_active():
-                other.set_active(False)
 
     def page_shell(self, kicker, title, subtitle):
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -412,6 +418,7 @@ class ArmouryWindow(
     def on_refresh(self, _button):
         self.refresh()
         page = self.stack.get_visible_child_name()
+        self.visit_page(page, rescan=True)
         if page == "device":
             self.refresh_device_monitor(force=True)
         elif page == "system":
@@ -420,11 +427,17 @@ class ArmouryWindow(
             elif self.system_config_stack.get_visible_child_name() == "lighting" and not self.jobs.busy("brightness"):
                 self.refresh_lighting_state()
 
-    def on_profile_clicked(self, _button, name):
+    def cancel_profile_check(self):
         if self.profile_timer_id is not None:
             GLib.source_remove(self.profile_timer_id)
             self.profile_timer_id = None
         self.pending_profile = None
+
+    def on_profile_clicked(self, _button, name):
+        if self.jobs.busy("scenario"):
+            self.toast("Wait for the scenario to finish applying.")
+            return
+        self.cancel_profile_check()
         self.jobs.submit("profile", lambda: self._set_profile(name),
                          lambda result: self._profile_applied(name, result))
 

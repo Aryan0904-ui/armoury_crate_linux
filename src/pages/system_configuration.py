@@ -77,6 +77,7 @@ class SystemConfigurationPage:
     def _settings_shortcut(self, destination, icon, title, subtitle, source):
         button = Gtk.Button()
         button.add_css_class("control-button")
+        button.add_css_class("shortcut-" + destination)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
         heading = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         glyph = Gtk.Image.new_from_icon_name(icon)
@@ -85,6 +86,7 @@ class SystemConfigurationPage:
         heading.append(label(title, "control-title"))
         heading.append(Gtk.Box(hexpand=True))
         heading.append(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        box.add_css_class("shortcut-copy")
         box.append(heading)
         box.append(label(subtitle, "section-copy"))
         value = label("", "shortcut-value")
@@ -124,7 +126,7 @@ class SystemConfigurationPage:
         graphics_link.set_hexpand(True)
         lighting_link.set_hexpand(True)
         controls.append(adaptive_pair(outer, graphics_link, lighting_link, 620))
-        controls.append(label("Input devices", "dashboard-module-title"))
+        controls.append(label("Input devices", "control-title"))
         unavailable = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         for card in self._CARDS:
             target = controls if card[-1] else unavailable

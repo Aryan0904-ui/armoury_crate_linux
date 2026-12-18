@@ -1,4 +1,5 @@
 """GPU mode selection through ASUS firmware controls or supergfxctl."""
+import math
 import json
 import os
 import re
@@ -189,6 +190,62 @@ class GpuPage:
             cell.set_property("row", index // columns)
         self._gpu_columns = columns
 
+    @staticmethod
+    def draw_gpu_symbol(area, cr, width, height, title):
+        """Draw scalable chip, dual-fan, single-fan and automatic mode symbols."""
+        color = area.get_style_context().get_color()
+        cr.save()
+        cr.translate(width / 2, height / 2)
+        unit = min(width / 130, height / 88)
+        cr.scale(unit, unit)
+        cr.set_source_rgb(color.red, color.green, color.blue)
+        cr.set_line_width(2)
+        if title == "Eco Mode":
+            for n in range(4):
+                for x in range(-21, 22, 7):
+                    cr.move_to(x, -32)
+                    cr.line_to(x, -26)
+                cr.rotate(math.pi / 2)
+            cr.rectangle(-26, -26, 52, 52)
+            cr.rectangle(-18, -18, 36, 36)
+            cr.stroke()
+            cr.move_to(-10, 10)
+            cr.curve_to(-16, -10, 2, -5, 11, -12)
+            cr.curve_to(13, 6, 5, 12, -10, 10)
+            cr.line_to(4, -3)
+            cr.stroke()
+        else:
+            cr.rectangle(-50, -23, 100, 46)
+            cr.move_to(-56, -30)
+            cr.line_to(-56, 30)
+            cr.move_to(-35, 28)
+            cr.line_to(15, 28)
+            cr.stroke()
+            for x in (-25, 25):
+                cr.save()
+                cr.translate(x, 0)
+                cr.arc(0, 0, 17, 0, math.tau)
+                cr.stroke()
+                if x > 0 and title == "Ultimate":
+                    for px, py in ((3,-13), (-9,2), (-1,2), (-4,13), (9,-2), (1,-2)):
+                        cr.line_to(px, py)
+                    cr.fill()
+                elif x > 0 and title == "Optimized":
+                    for _ in range(2):
+                        cr.arc(0, 0, 10, .15, 2.8)
+                        cr.rel_line_to(6, 1)
+                        cr.stroke()
+                        cr.rotate(math.pi)
+                else:
+                    for _ in range(7):
+                        cr.move_to(3, 0)
+                        cr.curve_to(13, -3, 14, 2, 12, 6)
+                        cr.line_to(3, 1)
+                        cr.fill()
+                        cr.rotate(math.tau / 7)
+                cr.restore()
+        cr.restore()
+
     def _build_gpu_mode_card(self, title, description, badge_icon):
         button = Gtk.Button()
         button.add_css_class("gpu-mode-card")
@@ -196,20 +253,11 @@ class GpuPage:
         body.set_valign(Gtk.Align.CENTER)
         body.set_halign(Gtk.Align.FILL)
 
-        artwork = Gtk.Overlay()
-        artwork.set_size_request(82, 78)
-        artwork.set_halign(Gtk.Align.CENTER)
-        gpu_asset = "ic_igpu.svg" if title == "Eco Mode" else "ic_gpu.svg"
-        emblem = asus_image(gpu_asset, "video-display-symbolic", 64)
-        if emblem is not None:
-            artwork.set_child(emblem)
-        if badge_icon:
-            badge = Gtk.Image.new_from_icon_name(badge_icon)
-            badge.set_pixel_size(24)
-            badge.add_css_class("gpu-mode-badge-icon")
-            badge.set_halign(Gtk.Align.END)
-            badge.set_valign(Gtk.Align.END)
-            artwork.add_overlay(badge)
+        artwork = Gtk.DrawingArea()
+        artwork.set_content_width(130)
+        artwork.set_content_height(88)
+        artwork.add_css_class("gpu-symbol")
+        artwork.set_draw_func(self.draw_gpu_symbol, title)
         body.append(artwork)
 
         title_label = label(title, "gpu-mode-title")

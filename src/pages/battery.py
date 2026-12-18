@@ -55,14 +55,14 @@ class BatteryPage:
         self.battery_visual_label = label("", "battery-visual-label")
         self.battery_visual_label.set_halign(Gtk.Align.CENTER)
         preview.append(self.battery_visual_label)
-        self.battery_visual_hint = label("Selected limit · current charge is shown below", "battery-visual-hint")
+        self.battery_visual_hint = label("Selected charge limit", "battery-visual-hint")
         self.battery_visual_hint.set_halign(Gtk.Align.CENTER)
         preview.append(self.battery_visual_hint)
 
         right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         right.set_hexpand(True)
         right.set_vexpand(True)
-        right.append(label("Charging mode", "dashboard-module-title"))
+        right.append(label("Charging mode", "control-title"))
 
         modes = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
         modes.add_css_class("battery-mode-list")
@@ -98,6 +98,9 @@ class BatteryPage:
             self.battery_mode_indicators[limit] = radio
         right.append(modes)
 
+        once = action("Charge to 100% once", self.on_oneshot)
+        once.set_tooltip_text("Request one full charge from asusctl")
+        right.append(once)
         self.limit_feedback = label("", "battery-feedback")
         self.limit_feedback.set_wrap(True)
         right.append(self.limit_feedback)
@@ -122,7 +125,7 @@ class BatteryPage:
         self.battery_charge_value = self.add_battery_live_item(live_grid, "CHARGE STATE", "Checking…")
         self.battery_control_value = self.add_battery_live_item(live_grid, "CONTROL", "Firmware controlled")
         live_footer.append(live_grid)
-        page.append(live_footer)
+        page.insert_child_after(live_footer, page.get_first_child())
 
         scroll.set_child(page)
         outer.append(scroll)
