@@ -1,7 +1,7 @@
 import sys
 import types
 import unittest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch, MagicMock, mock_open
 
 sys.path.insert(0, "src")
 
@@ -13,6 +13,21 @@ asus_stub.text = lambda path, default="—": default
 sys.modules.setdefault("hardware.asus", asus_stub)
 
 from hardware import system
+
+
+class CpuUsageTests(unittest.TestCase):
+    @patch.object(system, "_cpu_times", None)
+    def test_guest_time_is_already_in_user_time(self):
+        with patch("builtins.open", mock_open(read_data="cpu 100 0 0 100 0 0 0 0 0 0")):
+            self.assertIsNone(system.cpu_usage_percent())
+        with patch("builtins.open", mock_open(read_data="cpu 140 10 0 150 0 0 0 0 40 10")):
+            self.assertEqual(system.cpu_usage_percent(), 50.0)
+
+    @patch.object(system, "_cpu_times", (200, 100))
+    def test_short_sample_preserves_previous_counters(self):
+        with patch("builtins.open", mock_open(read_data="cpu 100 0")):
+            self.assertIsNone(system.cpu_usage_percent())
+        self.assertEqual(system._cpu_times, (200, 100))
 
 
 class BatteryEtaTests(unittest.TestCase):

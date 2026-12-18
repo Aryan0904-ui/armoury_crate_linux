@@ -64,6 +64,7 @@ class ArmouryWindow(
         self.stack.set_vexpand(True)
         self.nav_buttons = {}
         self.pending_profile = None
+        self.profile_timer_id = None
         root.append(self.stack)
         # Single headerbar for the whole app: app title centered,
         # live status and refresh at the end. Minimize/maximize/close follow
@@ -90,7 +91,7 @@ class ArmouryWindow(
 
     def do_close_request(self):
         """Cancel periodic callbacks before GTK tears down the window."""
-        for attribute in ("telemetry_timer_id", "device_timer_id"):
+        for attribute in ("telemetry_timer_id", "device_timer_id", "profile_timer_id"):
             source_id = getattr(self, attribute, None)
             if source_id:
                 GLib.source_remove(source_id)
@@ -225,12 +226,13 @@ class ArmouryWindow(
             else:
                 button.remove_css_class("active")
 
-    def refresh(self):
-        profile = read_profile()
+    def refresh(self, profile=None):
         # While a profile change is still propagating through PPD/TuneD to the
         # firmware (~1s), show what the user asked for instead of stale state.
         if self.pending_profile is not None:
             profile = self.pending_profile
+        elif profile is None:
+            profile = read_profile()
         self.update_profile_styles(profile)
         limit = read_limit()
         shown_limit = f"{limit}%" if limit is not None else "Not available"
@@ -421,15 +423,17 @@ class ArmouryWindow(
             return
         # The firmware takes up to ~1s to report the new profile; highlight the
         # requested card now and confirm after the change has propagated.
+        if self.profile_timer_id is not None:
+            GLib.source_remove(self.profile_timer_id)
         self.pending_profile = name
-        self.update_profile_styles(name)
+        self.profile_timer_id = GLib.timeout_add(1500, self.verify_profile, name)
         self.refresh()
-        GLib.timeout_add(1500, self.verify_profile, name)
 
     def verify_profile(self, name):
+        self.profile_timer_id = None
         self.pending_profile = None
-        self.refresh()
         current = read_profile()
+        self.refresh(profile=current)
         if current == name:
             self.toast(f"{name} mode selected · ASUS firmware confirmed")
         else:

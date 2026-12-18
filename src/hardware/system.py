@@ -450,7 +450,10 @@ def cpu_usage_percent():
             values = [int(value) for value in stream.readline().split()[1:]]
     except (OSError, ValueError, IndexError):
         return None
-    total = sum(values)
+    if len(values) < 4:
+        return None
+    # Linux already includes guest and guest_nice in user and nice.
+    total = sum(values[:8])
     idle = values[3] + (values[4] if len(values) > 4 else 0)
     previous = _cpu_times
     _cpu_times = total, idle
