@@ -1,4 +1,5 @@
 """Lighting page UI and interactions."""
+import colorsys
 import math
 import json
 import os
@@ -42,23 +43,20 @@ def save_lighting_state(state):
 
 
 class LightingPage:
-    def build_lighting(self):
-        outer, c = self.page_shell(
-            "PERSONALIZATION",
-            "Keyboard Lighting",
-            "Select an Aura effect, customize its settings, and control keyboard brightness.",
-        )
-        layout = Gtk.Grid()
-        layout.add_css_class("lighting-layout")
-        layout.set_column_spacing(14)
-        layout.set_row_spacing(14)
-
+    def build_lighting(self, scroll):
         effects_panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         effects_panel.add_css_class("surface")
         effects_panel.add_css_class("lighting-effects-panel")
+        effects_panel.set_hexpand(True)
+        self.keyboard_preview = Gtk.DrawingArea()
+        self.keyboard_preview.set_content_height(154)
+        self.keyboard_preview.set_draw_func(self.draw_keyboard_preview)
+        self.keyboard_preview.set_tooltip_text("Colour preview only. Key layout and effects vary by model.")
+        effects_panel.append(label("Keyboard preview", "dashboard-module-title"))
+        effects_panel.append(self.keyboard_preview)
         effects_panel.append(self._lighting_section_header(
-            "applications-graphics-symbolic", "Basic effects",
-            "Choose an effect to preview it on your keyboard.",
+            "applications-graphics-symbolic", "Aura effects",
+            "Selecting an effect applies it to the keyboard.",
         ))
 
         effects_grid = Gtk.Grid()
@@ -98,7 +96,7 @@ class LightingPage:
             tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
             tile.set_halign(Gtk.Align.CENTER)
             icon_name, fallback = effect_icons.get(effect, ("applications-graphics-symbolic", "image-x-generic-symbolic"))
-            icon = self._lighting_icon(icon_name, fallback, 32)
+            icon = self._lighting_icon(icon_name, fallback, 24)
             icon.add_css_class("lighting-effect-icon")
             tile.append(icon)
             title = label(EFFECT_LABELS[effect], "lighting-effect-label")
@@ -112,7 +110,6 @@ class LightingPage:
         self.effect_buttons[self.current_effect].set_active(True)
 
         effects_panel.append(effects_grid)
-        layout.attach(effects_panel, 0, 0, 1, 1)
 
         settings = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=15)
         settings.add_css_class("surface")
@@ -129,7 +126,8 @@ class LightingPage:
         settings.append(self.effect_feedback)
         settings.append(Gtk.Separator())
 
-        settings.append(label("COLOR", "lighting-control-heading"))
+        self.colour_heading = label("COLOUR", "lighting-control-heading")
+        settings.append(self.colour_heading)
         self.colour_controls = {}
         primary_colour = self._saved_colour("primary", AURA_DEFAULT_COLOUR)
         secondary_colour = self._saved_colour("secondary", "1769ff")
@@ -202,12 +200,45 @@ class LightingPage:
         self.syncing_brightness = False
         self.syncing_effect = False
 
-        layout.attach(settings, 1, 0, 1, 1)
-        c.append(layout)
+        layout = adaptive_pair(scroll, effects_panel, settings, 850)
 
         self.on_effect_selected(self.current_effect)
         self.refresh_lighting_state()
-        return outer
+        return layout
+
+    def draw_keyboard_preview(self, _area, cr, width, height):
+        """Illustrate the selected palette. No animation or hardware polling."""
+        rows = ([1] * 13 + [2], [1.5] + [1] * 12 + [1.5],
+                [1.75] + [1] * 11 + [2.25], [2.25] + [1] * 10 + [2.75],
+                [1.25] * 3 + [6.25] + [1.25] * 4)
+        count = EFFECT_OPTIONS[self.current_effect].get("colours", 0)
+        palette = []
+        for slot in ("primary", "secondary")[:count]:
+            colour = self.colour_controls[slot]["hex"]
+            palette.append(tuple(int(colour[i:i + 2], 16) / 255 for i in (0, 2, 4)))
+        level = self.brightness_scale.get_value() / 3
+        unit = min(width / 16, height / 5.5)
+        cr.save()
+        cr.translate((width - 15 * unit) / 2, (height - 5 * unit) / 2)
+        cr.scale(unit, unit)
+        for y, keys in enumerate(rows):
+            x = 0
+            for size in keys:
+                t = (x + size / 2) / 15
+                if palette:
+                    rgb = [a * (1 - t) + b * t for a, b in zip(palette[0], palette[-1])]
+                else:
+                    rgb = colorsys.hsv_to_rgb((.95 + t * .8 + y * .04) % 1, .84, 1)
+                cr.rectangle(x + .07, y + .07, size - .14, .86)
+                cr.set_source_rgb(.075, .082, .098)
+                cr.fill_preserve()
+                cr.set_source_rgba(*rgb, .18 + .82 * level)
+                cr.set_line_width(.055)
+                cr.stroke()
+                cr.rectangle(x + size / 2 - .11, y + .45, .22, .1)
+                cr.fill()
+                x += size
+        cr.restore()
 
     def _saved_colour(self, slot, default):
         value = self.lighting_state.get(slot, default)
@@ -356,6 +387,7 @@ class LightingPage:
         colour = colour.lower().lstrip("#")
         control = self.colour_controls[slot]
         control["hex"] = colour
+        self.keyboard_preview.queue_draw()
         control["valid"] = True
         self.syncing_colours = True
         try:
@@ -391,6 +423,7 @@ class LightingPage:
 
     def on_brightness_scale_changed(self, scale):
         value = round(scale.get_value())
+        self.keyboard_preview.queue_draw()
         titles = ("Off", "Low", "Medium", "High")
         self.brightness_value_label.set_text(f"{titles[value]} · {round(value * 100 / 3)}%")
         if self.syncing_brightness:
@@ -420,6 +453,8 @@ class LightingPage:
 
     def on_effect_selected(self, effect):
         spec = EFFECT_OPTIONS[effect]
+        self.keyboard_preview.queue_draw()
+        self.colour_heading.set_visible(bool(spec.get("colours")))
         self.primary_colour_group.set_visible(spec.get("colours", 0) >= 1)
         self.secondary_colour_group.set_visible(spec.get("colours", 0) >= 2)
         self.speed_row.set_visible(bool(spec.get("speed")))

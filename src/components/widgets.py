@@ -71,3 +71,32 @@ def page_heading(kicker, title, subtitle):
         box.append(label(subtitle, "subtle"))
     box.set_margin_bottom(16)
     return box
+
+
+def section_header(icon_name, title, subtitle):
+    row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+    row.add_css_class("section-header")
+    icon = Gtk.Image.new_from_icon_name(icon_name)
+    icon.set_pixel_size(26)
+    row.append(icon)
+    copy = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+    copy.append(label(title, "section-name"))
+    copy.append(label(subtitle, "section-copy"))
+    row.append(copy)
+    return row
+
+
+def adaptive_pair(scroll, left, right, breakpoint=780):
+    """Use viewport width so an oversized child cannot prevent stacking."""
+    pair = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+    pair.append(left)
+    pair.append(right)
+
+    def resize(adjustment, *_):
+        wide = adjustment.get_page_size() >= breakpoint
+        pair.set_orientation(Gtk.Orientation.HORIZONTAL if wide else Gtk.Orientation.VERTICAL)
+
+    adjustment = scroll.get_hadjustment()
+    adjustment.connect("notify::page-size", resize)
+    resize(adjustment)
+    return pair

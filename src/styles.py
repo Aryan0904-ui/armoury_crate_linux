@@ -24,19 +24,6 @@ window .diagnostic-detail { color: #7f8795; font-size: 10px; }
 window .diagnostic-value { color: #74d6a0; font-size: 12px; font-weight: 800; }
 window button.secondary-button { min-height: 38px; padding: 8px 15px; color: #d5dae3; background: #1b2029; border: 1px solid #353c48; border-radius: 7px; box-shadow: none; }
 window button.secondary-button:hover { background: #252b36; border-color: #566171; box-shadow: none; }
-window .system-config-tabs { margin-top: 8px; margin-bottom: 18px; border-bottom: 1px solid #30333b; }
-window button.system-config-tab { min-height: 44px; padding: 0 18px; color: #858b98; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none; font-size: 13px; font-weight: 700; }
-window button.system-config-tab:hover { color: #f5f6f8; background: rgba(255,255,255,.04); }
-window button.system-config-tab.selected { color: #f5f6f8; border-bottom-color: #ff334f; background: linear-gradient(180deg, transparent, rgba(229,43,69,.13)); }
-window .system-config-grid { margin: 8px 6px 24px; }
-window button.system-config-card { min-height: 230px; padding: 22px 16px 18px; background: #171717; border: 1px solid #25262b; border-radius: 0; border-bottom: 3px solid #e52b45; box-shadow: none; }
-window button.system-config-card:hover { background: #1d1d1f; border-color: #44464d; box-shadow: none; }
-window button.system-config-card.unavailable { opacity: .92; }
-window .system-config-artwork { min-width: 74px; min-height: 74px; border: 0; background: transparent; }
-window .system-config-icon { color: #f1f1f3; }
-window .system-config-title { color: #e7e7ea; font-size: 15px; font-weight: 750; }
-window .system-config-description { min-height: 34px; color: #97979e; font-size: 11px; }
-window .system-config-status { color: #73747c; font-size: 9px; font-weight: 700; letter-spacing: .8px; }
 window .surface.hero { background: #101114; border: 0; border-radius: 0; padding: 22px; }
 window .hero-title { font-size: 23px; font-weight: 800; }
 window .hero-device { font-size: 27px; font-weight: 900; }
@@ -49,23 +36,6 @@ window .surface-value { color: #f4f5f8; font-size: 21px; font-weight: 750; }
 window button.quick-link { background: #151820; border: 1px solid #292e39; border-radius: 9px; color: #e9ebef; padding: 11px 14px; box-shadow: none; }
 window button.quick-link:hover { background: #1b1e27; border-color: #555d6b; color: #fff; box-shadow: none; }
 window .profile-symbol { font-size: 20px; color: #ff465d; font-weight: 900; }
-window .battery-hero { background: linear-gradient(110deg, #11151c, #171b22); border: 1px solid #303641; border-radius: 12px; padding: 22px; }
-window .battery-hero-title { font-size: 24px; font-weight: 850; }
-window .battery-hero-copy { color: #a7afbd; font-size: 12px; }
-window .battery-hero-note { color: #6f7887; font-size: 10px; }
-window .battery-visual { min-width: 250px; min-height: 190px; }
-window .battery-visual-value { font-size: 30px; font-weight: 900; color: #f4f5f8; }
-window .battery-visual-label { color: #8c95a4; font-size: 10px; font-weight: 800; letter-spacing: 1.5px; }
-window button.battery-mode-card { min-height: 86px; padding: 14px 18px; background: #11151c; border: 1px solid #303641; border-radius: 9px; color: #f4f5f8; box-shadow: none; }
-window button.battery-mode-card:hover { background: #1b1e27; border-color: #68707d; box-shadow: none; }
-window button.battery-mode-card.active { background: linear-gradient(90deg, rgba(229,43,69,.22), rgba(37,22,28,.72)); border: 1px solid #ff4059; box-shadow: inset 3px 0 #ff4059; }
-window .battery-mode-icon { min-width: 30px; min-height: 30px; border-radius: 999px; color: #737d8d; background: #202630; font-size: 14px; font-weight: 800; }
-window .battery-mode-card.active .battery-mode-icon { color: #fff; background: #e52b45; }
-window .battery-mode-title { font-size: 14px; font-weight: 800; }
-window .battery-mode-limit { color: #ff5268; font-size: 20px; font-weight: 900; }
-window .battery-mode-card.active .battery-mode-limit { color: #fff; }
-window .battery-mode-description { color: #9aa2b1; font-size: 11px; }
-window .battery-mode-caption { color: #68707d; font-size: 10px; font-weight: 700; letter-spacing: .5px; }
 window button.accent-button { background-color: #e52b45; background-image: none; color: #ffffff; font-weight: 800; border: 0; border-radius: 8px; padding: 9px 18px; box-shadow: none; }
 window button.accent-button:hover { background-color: #fa3c56; background-image: none; box-shadow: none; }
 window scale.ac-slider trough highlight { background-color: #e52b45; background-image: none; }
@@ -82,19 +52,17 @@ window .opt-key { color: #9aa2b1; font-size: 10px; font-weight: 800; letter-spac
 window .swatch { border-radius: 8px; border: 1px solid #303641; }
 window .lighting-description { color: #9299a7; font-size: 12px; }
 window .lighting-layout { min-width: 520px; }
-window .lighting-effects-panel { min-height: 360px; padding: 20px; border-radius: 5px; background: #101114; border-color: #292b31; }
 window .lighting-section-header { min-height: 42px; margin-bottom: 2px; }
 window .lighting-section-icon { min-width: 36px; min-height: 36px; padding: 7px; color: #ff5369; background: rgba(229,43,69,.10); border-radius: 4px; }
 window .lighting-section-title { color: #f3f4f7; font-size: 15px; font-weight: 750; }
 window .lighting-section-description { color: #8f98a7; font-size: 11px; }
 window grid.lighting-effects-grid { margin-top: 4px; }
-window button.lighting-effect-button { min-width: 74px; min-height: 94px; padding: 8px 5px; color: #b9bdc5; background: transparent; border: 1px solid transparent; border-radius: 4px; box-shadow: none; }
+window button.lighting-effect-button { min-width: 58px; min-height: 66px; padding: 8px 5px; color: #b9bdc5; background: #15171b; border: 1px solid #30343a; border-radius: 3px; box-shadow: none; }
 window button.lighting-effect-button:hover { color: #fff; background: rgba(255,255,255,.045); border-color: #353840; box-shadow: none; }
 window button.lighting-effect-button:checked { color: #fff; background: rgba(229,43,69,.10); border-color: rgba(229,43,69,.65); box-shadow: inset 0 -2px #f32942; }
 window .lighting-effect-icon { color: #aeb2bb; }
 window button.lighting-effect-button:checked .lighting-effect-icon { color: #ff334f; }
 window .lighting-effect-label { min-height: 26px; color: inherit; font-size: 10px; font-weight: 650; }
-window .lighting-settings { min-width: 270px; padding: 18px; border-radius: 5px; background: #101114; border-color: #292b31; }
 window .lighting-settings-heading { color: #e2e4e9; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
 window .lighting-selected-effect { color: #f4f5f8; font-size: 16px; font-weight: 750; }
 window .lighting-description { color: #9299a7; font-size: 11px; }
@@ -131,48 +99,13 @@ window .monitor-panel-title { color: #f4f5f8; font-size: 22px; font-weight: 600;
 window .monitor-header { color: #f4f5f8; font-size: 17px; font-weight: 700; }
 window .device-hero { min-height: 205px; padding: 22px; border: 1px solid #303641; border-radius: 12px; background: #0b0e13; }
 window .device-hero-copy { background: linear-gradient(90deg, rgba(9, 11, 16, .97), rgba(9, 11, 16, .82) 56%, rgba(9, 11, 16, .08)); padding: 18px; }
-window .device-tabs { min-height: 42px; padding: 0 4px; border-bottom: 1px solid #2a3240; }
-window .gpu-device-header { min-height: 74px; padding: 0 2px 10px; }
-window .gpu-device-title { color: #f1f3f6; font-size: 25px; font-weight: 800; }
-window .gpu-current-badge { padding: 9px 13px; color: #b9c0cc; background: #101217; border: 1px solid #30343b; border-radius: 2px; font-size: 10px; font-weight: 800; letter-spacing: 1px; }
-window .gpu-tabs { min-height: 44px; border-bottom: 1px solid #27292d; }
-window button.gpu-tab { min-width: 0; min-height: 43px; padding: 8px 15px; color: #afb2b9; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none; font-size: 12px; font-weight: 600; }
-window button.gpu-tab:hover { color: #fff; background: rgba(255,255,255,.025); box-shadow: none; }
-window button.gpu-tab.selected { color: #f4f5f8; border-bottom-color: #68cbd1; }
-window button.gpu-tab:disabled { color: #74767c; }
-window button.gpu-tab.selected:disabled { color: #f4f5f8; }
-window .gpu-section-title { color: #f32650; font-size: 20px; font-weight: 650; }
-window .gpu-mode-grid { margin: 0 10px; }
-window button.gpu-mode-card { min-width: 0; min-height: 218px; padding: 13px 17px 11px; color: #f1f2f5; background: rgba(5,6,8,.88); border: 1px solid #393b40; border-radius: 0; box-shadow: none; }
-window button.gpu-mode-card:hover { background: #0b0c10; border-color: #73767d; box-shadow: none; }
-window button.gpu-mode-card.active { background: linear-gradient(180deg, rgba(41,9,22,.91), rgba(9,7,11,.96)); border: 1px solid #ff0752; box-shadow: inset 0 0 22px rgba(255,0,75,.19), 0 0 13px rgba(255,0,75,.1); }
-window button.gpu-mode-card.pending { background: linear-gradient(180deg, rgba(41,9,22,.6), rgba(9,7,11,.96)); border: 1px dashed #ff0752; box-shadow: inset 0 0 18px rgba(255,0,75,.13); }
-window button.gpu-mode-card:disabled { color: #8d9097; opacity: .63; }
-window .gpu-mode-badge-icon { padding: 2px; color: #d0d2d7; background: #111216; border-radius: 99px; }
-window button.gpu-mode-card.active .gpu-mode-badge-icon { color: #ff1958; background: #211019; }
-window .gpu-mode-title { min-height: 26px; color: #f2f3f6; font-size: 17px; font-weight: 650; }
-window .gpu-mode-description { min-height: 58px; color: #a5a7ad; font-size: 11px; line-height: 1.25; }
-window .gpu-mode-status { min-height: 15px; color: #787b82; font-size: 9px; font-weight: 800; letter-spacing: .8px; }
-window button.gpu-mode-card.active .gpu-mode-status, window button.gpu-mode-card.pending .gpu-mode-status { color: #ff4b78; }
-window .gpu-mode-feedback { color: #858992; font-size: 11px; }
-window button.device-tab { min-width: 160px; padding: 10px 18px; color: #7d8a9d; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none; font-size: 12px; font-weight: 700; letter-spacing: 0.3px; }
-window button.device-tab:hover { color: #e8ecf2; background: rgba(255,255,255,.03); box-shadow: none; }
-window button.device-tab:checked { color: #ff5268; border-bottom-color: #ff334f; box-shadow: none; }
-window .resource-monitor-header { min-height: 52px; padding: 8px 4px 0; }
-window .resource-toolbar { min-height: 46px; padding: 10px 14px; background: linear-gradient(100deg, rgba(14,18,26,.92), rgba(10,14,22,.92)); border: 1px solid #2c333e; border-radius: 10px; }
 window .resource-toolbar-sep { margin: 4px 2px; background: #3a4252; }
 window .resource-toolbar-item { min-height: 34px; }
-window .resource-toolbar-dropdown { min-height: 34px; min-width: 140px; }
+window .resource-toolbar-dropdown { min-height: 34px; min-width: 96px; }
 window .resource-recording { color: #ff5268; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
 window .resource-paused { color: #7d8899; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
 window .resource-status-pill { min-height: 34px; min-width: 120px; padding: 4px 14px; background: rgba(255,82,104,.06); border: 1px solid rgba(255,82,104,.18); border-radius: 6px; }
 window .resource-toolbar-label { color: #7d8a9d; font-size: 9px; font-weight: 800; letter-spacing: 1.4px; }
-window button.resource-record-button { min-width: 100px; min-height: 34px; padding: 5px 18px; color: #e8ecf2; background: linear-gradient(180deg, #1c2230, #131824); border: 1px solid #4a5468; border-radius: 7px; box-shadow: 0 2px 8px rgba(0,0,0,.25); font-size: 11px; font-weight: 700; letter-spacing: 0.5px; }
-window button.resource-record-button:hover { background: linear-gradient(180deg, #252d3e, #1a2130); border-color: #6b7a92; box-shadow: 0 3px 12px rgba(0,0,0,.35); }
-window .resource-monitor-frame { min-height: 530px; background: linear-gradient(145deg, #060a10, #0a0e16); border: 1px solid #2a3240; border-radius: 12px; box-shadow: 0 4px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.03); }
-window .resource-chart-wrap { min-width: 420px; padding: 14px 12px 14px 14px; }
-window .resource-chart { min-height: 500px; border-radius: 6px; }
-window .resource-metrics-panel { min-width: 210px; padding: 18px 14px; background: linear-gradient(180deg, #0c1119, #0e1420); border-left: 1px solid #2a3240; border-radius: 0 12px 12px 0; }
 window .resource-metrics-heading { color: #98a4b6; font-size: 10px; font-weight: 800; letter-spacing: 1.6px; }
 window .device-resource-detail { color: #6e7a8c; font-size: 11px; }
 window .resource-metric-row { min-height: 32px; padding: 4px 6px; border-bottom: 1px solid rgba(120, 130, 150, .08); border-radius: 4px; }
@@ -180,9 +113,6 @@ window .resource-metric-row:hover { background: rgba(80, 130, 220, .06); }
 window .resource-metric-dot { min-width: 14px; font-size: 10px; }
 window .resource-metric-name { color: #c0c9d6; font-size: 11px; font-weight: 500; }
 window .resource-metric-value { min-width: 68px; color: #f0f3f8; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
-window .applications-panel { padding: 18px 20px; background: linear-gradient(145deg, #0c1119, #0e1420); border: 1px solid #2a3240; border-radius: 12px; box-shadow: 0 4px 24px rgba(0,0,0,.3); }
-window .device-details-section { min-width: 260px; padding: 18px 18px 20px; background: #151820; border: 1px solid #2b303b; border-radius: 10px; }
-window .device-details-overview { min-height: 82px; padding: 18px 20px; background: linear-gradient(105deg, #171b25, #10131a); border: 1px solid #303846; border-radius: 10px; }
 window .device-details-overview > image { color: #ff5268; }
 window .device-details-overview-title { color: #f3f5f8; font-size: 18px; font-weight: 800; }
 window .device-details-overview-copy { color: #8993a3; font-size: 11px; }
@@ -194,7 +124,7 @@ window .device-details-gpu { margin-top: 0; }
 window .device-details-storage { }
 window .device-details-heading { min-height: 30px; margin-bottom: 12px; padding-bottom: 9px; border-bottom: 1px solid #2a303b; }
 window .device-details-icon { color: #e52b45; }
-window .device-detail-name { min-width: 126px; color: #8b95a5; font-size: 11px; }
+window .device-detail-name { min-width: 92px; color: #8b95a5; font-size: 11px; }
 window .device-detail-value { color: #f0f2f6; font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums; }
 window .device-storage-row { padding: 12px 0 2px; border-top: 1px solid rgba(120,130,150,.16); }
 window .applications-heading { min-height: 42px; margin-bottom: 12px; }
@@ -272,52 +202,110 @@ window button.mode-option.active { background: linear-gradient(180deg, transpare
 window levelbar.ac-level trough { background: #232833; border: none; border-radius: 2px; padding: 0; }
 window levelbar.ac-level block { min-height: 4px; border: none; border-radius: 2px; padding: 0; }
 window levelbar.ac-level block.filled { background: linear-gradient(90deg, #8a63ff, #ff4059); }
-window .battery-page { background: radial-gradient(ellipse at 82% 18%, rgba(16, 100, 103, .12), transparent 38%), #0a1012; }
-window .battery-page .eyebrow { color: #69c7c3; }
-window .battery-page .page-title { font-size: 27px; }
-window .battery-page-copy { color: #a3b2b4; font-size: 13px; line-height: 1.45; }
-window .battery-layout { margin-top: 6px; }
-window .battery-columns { min-height: 470px; }
-window .battery-mode-list { min-width: 360px; }
-window .battery-section-title { color: #7f999b; font-size: 10px; font-weight: 800; letter-spacing: 1.5px; }
-window button.battery-mode-card { min-height: 112px; padding: 14px 16px; background: linear-gradient(120deg, #11191c, #101619); border: 1px solid #29383b; border-radius: 11px; color: #f0f5f5; box-shadow: none; }
-window button.battery-mode-card:hover { background: #152124; border-color: #4a696b; box-shadow: none; }
-window button.battery-mode-card.active { background: linear-gradient(105deg, rgba(35, 112, 112, .24), rgba(17, 31, 34, .95)); border-color: #55aaa7; box-shadow: inset 3px 0 #5cc7c2; }
-window button.battery-mode-card.battery-limit-100.active { border-color: #c9a85d; box-shadow: inset 3px 0 #e6be5a; }
-window button.battery-mode-card.battery-limit-60.active { border-color: #68c27b; box-shadow: inset 3px 0 #65d37d; }
-window .battery-mode-radio { min-width: 20px; min-height: 20px; color: #607275; font-size: 19px; }
-window .battery-mode-card.active .battery-mode-radio { color: #74d5d0; }
-window button.battery-mode-card.battery-limit-100.active .battery-mode-radio { color: #f0cb6c; }
-window button.battery-mode-card.battery-limit-60.active .battery-mode-radio { color: #72d287; }
-window .battery-mode-title { color: #eff4f4; font-size: 14px; font-weight: 750; }
-window .battery-mode-limit { color: #82bfc0; font-size: 15px; font-weight: 800; }
-window .battery-limit-100 .battery-mode-limit { color: #e6be5a; }
-window .battery-limit-60 .battery-mode-limit { color: #72d287; }
-window .battery-mode-description { color: #a2b0b2; font-size: 11px; }
-window .battery-mode-caption { color: #71aaa8; font-size: 10px; font-weight: 700; letter-spacing: .35px; }
-window .battery-preview-panel { min-width: 320px; min-height: 530px; padding: 10px 16px; background: transparent; border: 0; border-radius: 0; }
-window .battery-preview-heading { color: #7f999b; font-size: 10px; font-weight: 800; letter-spacing: 1.6px; }
-window .battery-preview-badge { color: #73c6c1; background: rgba(62, 153, 149, .12); border: 1px solid rgba(99, 181, 177, .28); border-radius: 999px; padding: 4px 9px; font-size: 9px; font-weight: 750; }
-window .battery-visual { min-width: 320px; min-height: 440px; }
-window .battery-visual-value { font-size: 38px; font-weight: 850; color: #f4f7f7; text-shadow: 0 2px 14px rgba(0, 0, 0, .65); }
-window .battery-visual-label { color: #d2dede; font-size: 14px; font-weight: 750; }
-window .battery-visual-hint { color: #7f9698; font-size: 10px; }
-window .battery-mini-stat { min-width: 115px; padding: 10px 12px; background: rgba(4, 12, 14, .45); border-color: #26393b; border-radius: 9px; }
-window .battery-mini-stat .surface-title { color: #7f999b; font-size: 9px; }
-window .battery-mini-stat .surface-value { color: #e9f1f1; font-size: 17px; }
-window .battery-mini-stat .subtle { font-size: 9px; }
-window .battery-live-footer { padding: 12px 14px 14px; background: linear-gradient(100deg, rgba(15, 29, 31, .94), rgba(12, 19, 22, .94)); border: 1px solid rgba(72, 121, 121, .25); border-radius: 10px; }
-window .battery-live-header { min-height: 22px; }
+
+/* Secondary pages share the dashboard's textured headers and graphite surfaces. */
+window .section-body { padding: 16px 18px 22px; }
+window .section-header {
+    padding: 16px 18px;
+    background: repeating-linear-gradient(135deg, #0b0c0f, #0b0c0f 4px, #101115 4px, #101115 6px);
+    border: 1px solid #363a42; border-left: 3px solid #ff334f;
+}
+window .section-header image, window .control-row image { color: #ff536a; }
+window .section-name { color: #fafafa; font-size: 22px; font-weight: 800; }
+window .section-copy, window .gpu-mode-description, window .battery-mode-description,
+window .lighting-description { color: #adb4c0; font-size: 12px; }
+window .section-body button:focus-visible { outline: 2px solid #ff8696; outline-offset: 1px; }
+window .system-config-tabs, window .device-tabs { border-bottom: 1px solid #363a42; }
+window button.system-config-tab, window button.device-tab {
+    min-width: 0; min-height: 36px; padding: 3px 16px; border: 0;
+    border-bottom: 2px solid transparent; background: transparent; border-radius: 0;
+    color: #adb4c0; font-size: 13px; font-weight: 700; box-shadow: none;
+}
+window button.system-config-tab:hover, window button.device-tab:hover { background: #17181d; color: white; }
+window button.system-config-tab.selected, window button.device-tab:checked {
+    background: linear-gradient(180deg, transparent, rgba(255,51,79,.13));
+    color: #fff; border-bottom-color: #ff334f;
+}
+window .applications-panel, window .device-details-section, window .device-details-overview,
+window .resource-toolbar, window .gpu-device-header, window .battery-preview-panel,
+window .battery-live-footer, window .lighting-effects-panel, window .lighting-settings,
+window button.control-button, window button.gpu-mode-card, window button.battery-mode-card {
+    background: linear-gradient(115deg, #15171b, #0c0d10);
+    padding: 15px; border: 1px solid #383c43; border-radius: 4px; box-shadow: none;
+}
+window button.control-button:hover, window button.gpu-mode-card:hover, window button.battery-mode-card:hover {
+    background: #1c1e23; border-color: #646a75;
+}
+window button.gpu-mode-card.active, window button.battery-mode-card.active {
+    background: linear-gradient(108deg, #30131b, #140f14);
+    box-shadow: inset 3px 0 #ff334f; border-color: #e33853;
+}
+window .control-title, window .battery-mode-title, window .gpu-device-title { font-size: 15px; font-weight: 700; color: #f7f8fa; }
+window .control-row { min-height: 44px; }
+window .input-control { padding: 14px; background: #101115; border: 1px solid #33373d; border-radius: 4px; }
+window .input-control switch:checked { background: #d52743; }
+window .shortcut-value { color: #ff6379; font-weight: 800; font-size: 14px; margin-top: 10px; }
+window button.control-button image { color: #ff6379; }
+window .gpu-current-badge, window .chart-hint {
+    background: #181a20; color: #eef1f5; padding: 7px 10px; border: 1px solid #424650;
+    border-radius: 3px; font-size: 12px; font-weight: 700;
+}
+window .unavailable-controls { padding: 15px; color: #adb4c0; border: 1px solid #2a2d34; }
+window .inactive-control { padding: 11px 6px; border-bottom: 1px solid #292b30; }
+window .inactive-control image, window .inactive-control .control-title { color: #abb1bb; }
+window .resource-toolbar { padding: 9px 12px; }
+window button.resource-record-button {
+    min-height: 32px; padding: 3px 20px; color: white; background: #c61d39; border: 1px solid #f03651;
+    border-radius: 3px; font-weight: 700; box-shadow: none;
+}
+window button.resource-record-button:hover { background: #e32240; }
+window .resource-monitor-frame { min-height: 350px; background: #090b10; border: 1px solid #383c43; border-radius: 4px; }
+window .resource-chart-wrap { padding: 9px; }
+window .resource-metrics-panel { padding: 14px 10px; background: #111317; border-left: 1px solid #343941; }
+window .device-detail-value, window .resource-metric-value, window .device-process-value { font-size: 12px; color: #fafafa; }
+window .device-detail-name, window .resource-metric-name { font-size: 12px; color: #adb4c0; }
+window .application-row:hover { background: #22151a; }
+window .gpu-mode-title { font-size: 18px; font-weight: 800; }
+window .gpu-section-title { color: #ff3359; font-size: 20px; font-weight: 700; margin: 12px 0; }
+window .gpu-mode-grid { margin: 0 4px; }
+window button.gpu-mode-card {
+    min-width: 0; min-height: 236px; padding: 18px 14px; border-radius: 2px;
+    background: #090a0d; border: 1px solid #3d4149;
+}
+window button.gpu-mode-card:hover { background: #121419; border-color: #868992; }
+window button.gpu-mode-card.active {
+    background: linear-gradient(180deg, #2a0b18, #0f090e);
+    border-color: #ff1253; box-shadow: inset 0 0 22px rgba(255,0,75,.17), 0 0 9px rgba(255,0,75,.12);
+}
+window .gpu-mode-card.active .gpu-mode-badge-icon { color: #ff4268; background: #260e19; }
+window .gpu-mode-description { min-height: 66px; }
+window .gpu-mode-status { min-height: 26px; }
+window .gpu-mode-feedback { padding: 12px; border-left: 2px solid #ff3359; background: #101116; }
+window button.gpu-mode-card:disabled { opacity: .65; }
+window button.gpu-mode-card.pending { border-color: #efb65b; background: #211b12; }
+window .gpu-mode-status, window .battery-mode-caption, window .battery-preview-heading,
+window .battery-preview-badge, window .battery-live-key, window .battery-section-title {
+    color: #a5adba; font-size: 10px; font-weight: 800; letter-spacing: 1px;
+}
+window .gpu-mode-card.pending .gpu-mode-status { color: #efb65b; }
+window .gpu-mode-card.active .gpu-mode-status, window .battery-mode-card.active .battery-mode-radio,
+window .battery-mode-card.active .battery-mode-caption { color: #ff6379; }
+window .gpu-mode-badge-icon { background: #111317; color: #e1e4e9; padding: 2px; }
+window .gpu-mode-feedback, window .battery-feedback, window .lighting-status { color: #c1c7d1; font-size: 12px; }
+window .lighting-settings { min-width: 310px; }
+window .lighting-effect-label { font-size: 11px; }
+window .battery-mode-radio { font-size: 18px; color: #89919d; }
+window .battery-mode-limit { font-size: 21px; color: #e8ebef; font-weight: 800; }
+window .battery-limit-100 .battery-mode-limit { color: #ffbe48; }
+window .battery-limit-80 .battery-mode-limit { color: #43cef5; }
+window .battery-limit-60 .battery-mode-limit { color: #77e685; }
+window .battery-visual-value { text-shadow: 0 2px 8px rgba(0,0,0,.8); font-size: 38px; font-weight: 800; color: white; }
+window .battery-visual-label { font-size: 16px; font-weight: 700; }
+window .battery-visual-hint { font-size: 11px; color: #a7aeba; }
+window .battery-live-indicator { color: #72dcaa; font-size: 10px; font-weight: 800; }
 window .battery-live-grid { margin-top: 8px; }
-window .battery-live-item { min-width: 100px; padding: 8px 13px; background: rgba(4, 11, 13, .38); border: 1px solid rgba(96, 132, 133, .13); border-radius: 7px; }
-window .battery-live-key { color: #7f999b; font-size: 9px; font-weight: 800; letter-spacing: 1.1px; }
-window .battery-live-value { color: #e1ebeb; font-size: 12px; font-weight: 700; }
-window .battery-live-indicator { color: #66d0a3; font-size: 10px; font-weight: 750; }
-window button.battery-apply-button { min-height: 44px; padding: 10px 18px; background: linear-gradient(100deg, #167a7a, #1a9692); color: white; border: 1px solid #31aaa5; border-radius: 9px; font-size: 13px; font-weight: 800; box-shadow: 0 5px 20px rgba(15, 119, 116, .18); }
-window button.battery-apply-button:hover { background: linear-gradient(100deg, #1b8c8a, #20aaa5); }
-window button.battery-secondary-button { min-height: 42px; background: transparent; color: #9ab3b4; border: 1px solid #304649; border-radius: 9px; box-shadow: none; }
-window button.battery-secondary-button:hover { background: #152124; color: #e5eeee; border-color: #527476; box-shadow: none; }
-window .battery-feedback { color: #83c3bf; font-size: 10px; }
+window .battery-live-item { padding: 5px 8px; border-left: 1px solid #353941; }
+window .battery-live-value { font-size: 13px; font-weight: 700; }
 """
 
 CSS = CSS.replace(b"__FONT_FAMILY__", FONT_FAMILY.encode("ascii"))
