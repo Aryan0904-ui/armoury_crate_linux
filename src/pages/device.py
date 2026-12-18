@@ -9,7 +9,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, GLib, Gtk
 
 from config import DEVICE_MONITOR_REFRESH_SECONDS
-from components.widgets import label
+from components.widgets import label, section_header
 from hardware.asus import fan_hwmon, fan_read, rpm
 from hardware.system import (
     cpu_freq_ghz, cpu_max_freq_ghz, cpu_model, cpu_topology, cpu_usage_percent,
@@ -47,10 +47,13 @@ class DevicePage:
     )
 
     def build_device(self):
-        outer, content = self.page_shell(
-            "DEVICE", "Device",
-            "Monitor live hardware activity and see which applications are using system resources.",
-        )
+        outer = Gtk.ScrolledWindow(vexpand=True)
+        outer.add_css_class("main-content")
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        content.add_css_class("section-body")
+        outer.set_child(content)
+        content.append(section_header("utilities-system-monitor-symbolic", "Device",
+                                      "Track performance, inspect running applications and check hardware."))
         self.device_history = {key: [] for key in self.METRICS}
         self.device_previous_disk = None
         self.device_previous_disk_active = None
@@ -77,6 +80,8 @@ class DevicePage:
 
         self.device_content_stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120)
         self.device_content_stack.set_vexpand(True)
+        self.device_content_stack.set_vhomogeneous(False)
+        self.device_content_stack.set_hhomogeneous(False)
         self.device_monitor_page = self._build_resource_monitor()
         self.device_applications_page = self._build_applications_page()
         self.device_details_page = self._build_device_details_page()
@@ -96,18 +101,6 @@ class DevicePage:
         page.set_margin_top(8)
         page.set_margin_bottom(12)
 
-        # ── Header bar with title and controls ──
-        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
-        header.add_css_class("resource-monitor-header")
-
-        title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        title_box.set_valign(Gtk.Align.CENTER)
-        title_box.append(label("Resource Monitor", "monitor-panel-title"))
-        title_box.append(label("Live hardware telemetry and performance overview", "device-resource-detail"))
-        header.append(title_box)
-        header.append(Gtk.Box(hexpand=True))
-        page.append(header)
-
         # ── Toolbar: recording status, level, time view, record button ──
         toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         toolbar.add_css_class("resource-toolbar")
@@ -116,11 +109,14 @@ class DevicePage:
         status_pill.add_css_class("resource-status-pill")
         status_pill.add_css_class("resource-toolbar-item")
         status_pill.set_valign(Gtk.Align.CENTER)
-        self.device_recording_label = label("⏸  STOPPED", "resource-paused")
+        self.device_recording_label = label("IDLE", "resource-paused")
         status_pill.append(self.device_recording_label)
-        toolbar.append(status_pill)
+        summary = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        summary.append(label("Performance history", "control-title"))
+        summary.append(Gtk.Box(hexpand=True))
+        summary.append(status_pill)
 
-        toolbar.append(Gtk.Box(hexpand=True))
+
 
         # Level selector
         level_group = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -130,7 +126,7 @@ class DevicePage:
         level_label.set_valign(Gtk.Align.CENTER)
         level_group.append(level_label)
         self.device_level_dropdown = Gtk.DropDown.new_from_strings([item[0] for item in self.LEVELS])
-        self.device_level_dropdown.set_selected(0)
+        self.device_level_dropdown.set_selected(1)
         self.device_level_dropdown.add_css_class("resource-toolbar-dropdown")
         self.device_level_dropdown.connect("notify::selected", self.on_device_level_changed)
         level_group.append(self.device_level_dropdown)
@@ -155,16 +151,12 @@ class DevicePage:
         view_group.append(self.device_time_view)
         toolbar.append(view_group)
 
-        # Separator
-        sep2 = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
-        sep2.add_css_class("resource-toolbar-sep")
-        toolbar.append(sep2)
-
         # Record/Stop button
         self.device_record_button = Gtk.Button(label="Record")
         self.device_record_button.add_css_class("resource-record-button")
         self.device_record_button.connect("clicked", self.on_device_record_clicked)
-        toolbar.append(self.device_record_button)
+        summary.append(self.device_record_button)
+        page.append(summary)
         page.append(toolbar)
 
         # ── Main monitor frame: chart + side metrics ──
@@ -176,8 +168,8 @@ class DevicePage:
         chart_box.add_css_class("resource-chart-wrap")
         chart_box.set_hexpand(True)
         self.device_chart = Gtk.DrawingArea()
-        self.device_chart.set_content_width(820)
-        self.device_chart.set_content_height(500)
+        self.device_chart.set_content_width(250)
+        self.device_chart.set_content_height(340)
         self.device_chart.set_hexpand(True)
         self.device_chart.set_vexpand(True)
         self.device_chart.add_css_class("resource-chart")
@@ -191,7 +183,14 @@ class DevicePage:
         motion.connect("leave", self._on_chart_leave)
         self.device_chart.add_controller(motion)
 
-        chart_box.append(self.device_chart)
+        overlay = Gtk.Overlay()
+        overlay.set_child(self.device_chart)
+        self.chart_hint = label("Select Record to start plotting", "chart-hint")
+        self.chart_hint.set_halign(Gtk.Align.CENTER)
+        self.chart_hint.set_valign(Gtk.Align.CENTER)
+        self.chart_hint.set_can_target(False)
+        overlay.add_overlay(self.chart_hint)
+        chart_box.append(overlay)
         main.append(chart_box)
 
         # Metrics sidebar
@@ -584,6 +583,7 @@ class DevicePage:
             self.device_process_rows.append((row, icon, name, cpu, ram))
         list_scroll = Gtk.ScrolledWindow()
         list_scroll.set_vexpand(True)
+        list_scroll.set_min_content_height(300)
         list_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         list_scroll.set_child(list_box)
         page.append(list_scroll)
@@ -616,6 +616,7 @@ class DevicePage:
     def on_device_record_clicked(self, _button):
         self.device_recording = not self.device_recording
         if self.device_recording:
+            self.chart_hint.set_visible(False)
             self.device_recording_started = time.monotonic()
             self.device_record_button.set_label("Stop")
             self.device_recording_label.set_text("●  RECORDING  00:00")
@@ -623,7 +624,7 @@ class DevicePage:
             self.device_recording_label.add_css_class("resource-recording")
         else:
             self.device_record_button.set_label("Record")
-            self.device_recording_label.set_text("⏸  STOPPED")
+            self.device_recording_label.set_text("IDLE")
             self.device_recording_label.remove_css_class("resource-recording")
             self.device_recording_label.add_css_class("resource-paused")
 

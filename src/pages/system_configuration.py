@@ -4,9 +4,9 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Gio, Gtk
+from gi.repository import Gio, GObject, Gtk
 
-from components.widgets import label
+from components.widgets import adaptive_pair, label, section_header
 
 
 class SystemConfigurationPage:
@@ -41,103 +41,102 @@ class SystemConfigurationPage:
                 button.add_css_class("selected")
 
     def _config_card(self, title, icon_name, description, supported):
-        button = Gtk.Button()
-        button.add_css_class("system-config-card")
-        if not supported:
-            button.add_css_class("unavailable")
-            button.set_tooltip_text("This Windows control is not exposed by the current Linux firmware")
-        button.connect("clicked", self._on_config_card_clicked, title, supported)
-        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        body.set_halign(Gtk.Align.CENTER)
-        artwork = Gtk.Box()
-        artwork.add_css_class("system-config-artwork")
-        artwork.set_size_request(74, 74)
-        artwork.set_halign(Gtk.Align.CENTER)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+        row.add_css_class("control-row")
         icon = Gtk.Image.new_from_icon_name(icon_name)
-        icon.set_pixel_size(42)
-        icon.add_css_class("system-config-icon")
-        artwork.append(icon)
-        body.append(artwork)
-        name = label(title, "system-config-title")
-        name.set_xalign(.5)
-        body.append(name)
-        detail = label(description, "system-config-description")
-        detail.set_xalign(.5)
-        detail.set_justify(Gtk.Justification.CENTER)
-        detail.set_wrap(True)
-        body.append(detail)
-        status = label("Unavailable on Linux", "system-config-status")
-        status.set_xalign(.5)
-        body.append(status)
-        if title == "Touch Pad":
-            settings = Gio.Settings.new("org.gnome.desktop.peripherals.touchpad")
-            status.set_text("Enabled" if settings.get_string("send-events") != "disabled" else "Disabled")
-            self.touchpad_status = status
-        button.set_child(body)
+        icon.set_pixel_size(22)
+        row.append(icon)
+        copy = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
+        copy.append(label(title, "control-title"))
+        copy.append(label(description, "section-copy"))
+        row.append(copy)
+        if supported:
+            source = Gio.SettingsSchemaSource.get_default()
+            schema = source.lookup("org.gnome.desktop.peripherals.touchpad", True) if source else None
+            if schema and schema.has_key("send-events"):
+                self.touchpad = Gio.Settings.new_full(schema, None, None)
+                switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+                switch.set_tooltip_text("Enable or disable the touchpad")
+                switch.set_active(self.touchpad.get_string("send-events") != "disabled")
+                switch.set_sensitive(self.touchpad.is_writable("send-events"))
+                switch.connect("state-set", self._change_touchpad)
+                row.append(switch)
+                row.add_css_class("input-control")
+                return row
+        row.add_css_class("inactive-control")
+        row.append(label("Unavailable", "section-copy"))
+        return row
+
+    def _change_touchpad(self, switch, enabled):
+        if not self.touchpad.set_string("send-events", "enabled" if enabled else "disabled"):
+            switch.set_active(switch.get_state())
+            self.toast("Could not change the touchpad setting")
+            return True
+        return False
+
+    def _settings_shortcut(self, destination, icon, title, subtitle, source):
+        button = Gtk.Button()
+        button.add_css_class("control-button")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
+        heading = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        glyph = Gtk.Image.new_from_icon_name(icon)
+        glyph.set_pixel_size(24)
+        heading.append(glyph)
+        heading.append(label(title, "control-title"))
+        heading.append(Gtk.Box(hexpand=True))
+        heading.append(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        box.append(heading)
+        box.append(label(subtitle, "section-copy"))
+        value = label("", "shortcut-value")
+        source.bind_property("label", value, "label", GObject.BindingFlags.SYNC_CREATE)
+        box.append(value)
+        button.set_child(box)
+        button.connect("clicked", self._on_tab_clicked, destination)
         return button
 
-    def _on_config_card_clicked(self, _button, title, supported):
-        if title == "Touch Pad":
-            settings = Gio.Settings.new("org.gnome.desktop.peripherals.touchpad")
-            enabled = settings.get_string("send-events") != "disabled"
-            settings.set_string("send-events", "disabled" if enabled else "enabled")
-            state = "Disabled" if enabled else "Enabled"
-            self.touchpad_status.set_text(state)
-            self.toast(f"Touchpad {state.lower()}")
-            return
-        if supported:
-            self.toast(f"{title} applied")
-        else:
-            self.toast(f"{title} is not exposed by this laptop's Linux firmware")
-
     def build_system_configuration(self):
-        outer, content = self.page_shell(
-            "DEVICE SETTINGS", "System Configuration",
-            "Device controls exposed by your laptop firmware and Linux services.",
-        )
-        tabs = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        outer = Gtk.ScrolledWindow(vexpand=True)
+        outer.add_css_class("main-content")
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        content.add_css_class("section-body")
+        outer.set_child(content)
+        content.append(section_header("preferences-system-symbolic", "System Configuration",
+                                      "Manage laptop controls, graphics and keyboard lighting."))
+        tabs = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         tabs.add_css_class("system-config-tabs")
         self.system_config_tabs = {}
-        for title, destination, selected in (
-            ("Slash Lighting", "slash", False),
-            ("System Configuration", "system", True),
-            ("GPU Performance", "gpu", False),
-            ("Lighting", "lighting", False),
-            ("Audio", "audio", False),
-            ("•••", "more", False),
-        ):
-            tab = self._tab(title, destination, selected)
+        for title, destination in (("Controls", "system"), ("GPU Performance", "gpu"), ("Aura Lighting", "lighting")):
+            tab = self._tab(title, destination, destination == "system")
             tabs.append(tab)
             self.system_config_tabs[destination] = tab
         content.append(tabs)
-
-        self.system_config_stack = Gtk.Stack()
-        self.system_config_stack.set_vexpand(True)
-
-        grid = Gtk.Grid()
-        grid.add_css_class("system-config-grid")
-        grid.set_column_homogeneous(True)
-        grid.set_row_homogeneous(True)
-        grid.set_column_spacing(14)
-        grid.set_row_spacing(14)
-        for index, card_data in enumerate(self._CARDS):
-            grid.attach(self._config_card(*card_data), index % 4, index // 4, 1, 1)
-        self.system_config_stack.add_named(grid, "system")
-        slash = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        slash.append(label("SLASH LIGHTING", "eyebrow"))
-        slash.append(label("Slash lighting", "page-title"))
-        slash.append(label("This laptop does not expose an ASUS Slash light bar. The control is unavailable on this device.", "subtle"))
-        self.system_config_stack.add_named(slash, "slash")
-        self.system_config_stack.add_named(self.build_gpu(), "gpu")
-        self.system_config_stack.add_named(self.build_lighting(), "lighting")
-        audio = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        audio.append(label("AUDIO", "eyebrow"))
-        audio.append(label("Audio controls", "page-title"))
-        audio.append(label("PipeWire controls will appear here when an audio backend is available.", "subtle"))
-        self.system_config_stack.add_named(audio, "audio")
-        more = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        more.append(label("MORE DEVICE SETTINGS", "eyebrow"))
-        more.append(label("No additional Linux controls detected", "page-title"))
-        self.system_config_stack.add_named(more, "more")
+        self.system_config_stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE,
+                                             transition_duration=140)
+        self.system_config_stack.set_vhomogeneous(False)
+        self.system_config_stack.set_hhomogeneous(False)
+        controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        gpu = self.build_gpu(outer)
+        lighting = self.build_lighting(outer)
+        graphics_link = self._settings_shortcut("gpu", "video-display-symbolic", "Graphics",
+                                                "Choose a GPU mode for your workload.", self.gpu_current_badge)
+        lighting_link = self._settings_shortcut("lighting", "input-keyboard-symbolic", "Keyboard",
+                                                "Set Aura effects, colours and brightness.", self.selected_effect_title)
+        graphics_link.set_hexpand(True)
+        lighting_link.set_hexpand(True)
+        controls.append(adaptive_pair(outer, graphics_link, lighting_link, 620))
+        controls.append(label("Input devices", "dashboard-module-title"))
+        unavailable = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        for card in self._CARDS:
+            target = controls if card[-1] else unavailable
+            target.append(self._config_card(*card))
+        unavailable.append(self._config_card("Slash Lighting", "display-brightness-symbolic",
+                                             "No Slash light bar control is available.", False))
+        details = Gtk.Expander(label="Unavailable controls")
+        details.add_css_class("unavailable-controls")
+        details.set_child(unavailable)
+        controls.append(details)
+        self.system_config_stack.add_named(controls, "system")
+        self.system_config_stack.add_named(gpu, "gpu")
+        self.system_config_stack.add_named(lighting, "lighting")
         content.append(self.system_config_stack)
         return outer

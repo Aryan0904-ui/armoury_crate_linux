@@ -21,8 +21,8 @@ _gpu_switch_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="gpu
 
 GPU_PENDING_PATH = os.path.join(GLib.get_user_config_dir(), "armoury-crate", "gpu-mode-pending.json")
 GPU_MODE_CARDS = (
-    ("Ultimate", "Ultimate", "Gaming and intensive tasks get the best performance and lowest display latency.", "bolt-symbolic"),
-    ("Standard", "Hybrid", "Windows default. Uses integrated graphics for everyday work and the discrete GPU for demanding apps.", None),
+    ("Ultimate", "Ultimate", "Use the discrete GPU for demanding games and low display latency.", "bolt-symbolic"),
+    ("Standard", "Hybrid", "Uses integrated graphics for everyday work and the discrete GPU for demanding apps.", None),
     ("Eco Mode", "Integrated", "Turns off the discrete GPU to reduce power use, temperature, and fan noise.", "leaf-symbolic"),
     ("Optimized", None, "Automatically adapts GPU power saving to the power source and workload.", "emblem-synchronizing-symbolic"),
 )
@@ -124,16 +124,8 @@ def shutdown_gpu_worker():
 
 
 class GpuPage:
-    def build_gpu(self):
-        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        outer.add_css_class("main-content")
-        scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
-        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        content.set_margin_start(30)
-        content.set_margin_end(30)
-        content.set_margin_top(18)
-        content.set_margin_bottom(26)
-
+    def build_gpu(self, viewport):
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         device_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
         device_header.add_css_class("gpu-device-header")
         device_icon = asus_image("ic_laptop.svg", "computer-symbolic", 42)
@@ -151,30 +143,31 @@ class GpuPage:
         content.append(device_header)
 
         section_title = label("GPU Mode", "gpu-section-title")
-        section_title.set_margin_top(30)
-        section_title.set_margin_bottom(36)
         content.append(section_title)
 
         self.gpu_mode_grid = Gtk.Grid()
         self.gpu_mode_grid.add_css_class("gpu-mode-grid")
         self.gpu_mode_grid.set_column_homogeneous(True)
         self.gpu_mode_grid.set_column_spacing(12)
+        self.gpu_mode_grid.set_row_spacing(12)
         self.gpu_cards = {}
         self.gpu_card_status = {}
         for index, (title, mode, description, badge_icon) in enumerate(GPU_MODE_CARDS):
             button, status = self._build_gpu_mode_card(title, description, badge_icon)
             button.connect("clicked", self.on_request_gpu, title)
-            self.gpu_mode_grid.attach(button, index, 0, 1, 1)
+            self.gpu_mode_grid.attach(button, index % 2, index // 2, 1, 1)
             self.gpu_cards[title] = button
             self.gpu_card_status[title] = status
         content.append(self.gpu_mode_grid)
+        self._gpu_columns = 2
+        adjustment = viewport.get_hadjustment()
+        adjustment.connect("notify::page-size", self._resize_gpu_modes)
+        self._resize_gpu_modes(adjustment)
 
         self.gpu_mode_feedback = label("Checking available GPU controls…", "gpu-mode-feedback")
         self.gpu_mode_feedback.set_wrap(True)
-        self.gpu_mode_feedback.set_margin_top(22)
+        self.gpu_mode_feedback.set_margin_top(6)
         content.append(self.gpu_mode_feedback)
-        scroll.set_child(content)
-        outer.append(scroll)
 
         self.gpu_pending_request = load_pending_gpu_request()
         self.gpu_pending_mode = (self.gpu_pending_request or {}).get("mode")
@@ -183,7 +176,18 @@ class GpuPage:
         self.gpu_mode_commands = {}
         self.gpu_state_refresh_in_progress = False
         self.refresh_gpu_state()
-        return outer
+        return content
+
+    def _resize_gpu_modes(self, adjustment, *_):
+        columns = 4 if adjustment.get_page_size() >= 920 else 2
+        if columns == self._gpu_columns:
+            return
+        layout = self.gpu_mode_grid.get_layout_manager()
+        for index, button in enumerate(self.gpu_cards.values()):
+            cell = layout.get_layout_child(button)
+            cell.set_property("column", index % columns)
+            cell.set_property("row", index // columns)
+        self._gpu_columns = columns
 
     def _build_gpu_mode_card(self, title, description, badge_icon):
         button = Gtk.Button()
@@ -219,6 +223,7 @@ class GpuPage:
         body.append(description_label)
         status = label("Checking support…", "gpu-mode-status")
         status.set_xalign(.5)
+        status.set_justify(Gtk.Justification.CENTER)
         body.append(status)
         button.set_child(body)
         return button, status
@@ -356,6 +361,8 @@ class GpuPage:
                 self.gpu_card_status[title].set_text(reason.upper())
             else:
                 self.gpu_card_status[title].set_text("SELECT MODE")
+        if current_card and not pending_card and not failed_mode:
+            feedback = f"Current GPU mode: {current_card}. {feedback}"
         self.gpu_mode_feedback.set_text(feedback)
         if hasattr(self, "dashboard_gpu_mode_value"):
             self.dashboard_gpu_mode_value.set_text(shown_dashboard_mode)
