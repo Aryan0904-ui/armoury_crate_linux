@@ -449,16 +449,20 @@ class LightingPage:
         if spec.get("direction"):
             direction = next((index for index, button in enumerate(self.direction_buttons) if button.get_active()), 0)
             args += ["--direction", AURA_DIRECTIONS[direction]]
-        result = command(args)
+        state = {
+            "effect": effect,
+            "primary": self.colour_controls["primary"]["hex"],
+            "secondary": self.colour_controls["secondary"]["hex"],
+            "speed": round(self.speed_scale.get_value()),
+            "direction": next((index for index, button in enumerate(self.direction_buttons) if button.get_active()), 2),
+        }
+        self.jobs.submit("lighting effect", lambda: command(args),
+                         lambda result: self._finish_effect(state, result))
+
+    def _finish_effect(self, state, result):
         if result.returncode == 0:
-            self.effect_feedback.set_text(f"{EFFECT_LABELS[effect]} effect applied")
-            self.lighting_state.update({
-                "effect": effect,
-                "primary": self.colour_controls["primary"]["hex"],
-                "secondary": self.colour_controls["secondary"]["hex"],
-                "speed": round(self.speed_scale.get_value()),
-                "direction": next((index for index, button in enumerate(self.direction_buttons) if button.get_active()), 2),
-            })
+            self.effect_feedback.set_text(f"{EFFECT_LABELS[state['effect']]} effect applied")
+            self.lighting_state.update(state)
             save_lighting_state(self.lighting_state)
         else:
             self.effect_feedback.set_text("Could not apply lighting effect")
@@ -469,7 +473,10 @@ class LightingPage:
         if value is None or value >= len(levels):
             return
         level = levels[value]
-        result = command(["asusctl", "leds", "set", level])
+        self.jobs.submit("brightness", lambda: command(["asusctl", "leds", "set", level]),
+                         lambda result: self._finish_brightness(level, value, result))
+
+    def _finish_brightness(self, level, value, result):
         if result.returncode == 0:
             self.brightness_feedback.set_text(f"Keyboard backlight set to {level}.")
             self.lighting_state["brightness"] = value
@@ -477,4 +484,4 @@ class LightingPage:
         else:
             self.brightness_feedback.set_text(f"Could not set keyboard backlight to {level}.")
             self.toast("Could not set backlight: " + ((result.stderr or result.stdout).strip() or "asusctl error"))
-        self.refresh()
+        self.refresh_lighting_state()

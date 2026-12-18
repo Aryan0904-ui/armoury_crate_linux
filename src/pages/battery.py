@@ -33,7 +33,7 @@ class BatteryPage:
         columns.add_css_class("battery-columns")
         columns.set_vexpand(True)
 
-        self.selected_limit = nearest_charge_limit(read_limit())
+        self.selected_limit = nearest_charge_limit(None)
         preview = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         preview.add_css_class("battery-preview-panel")
         preview.set_size_request(350, -1)
@@ -153,16 +153,23 @@ class BatteryPage:
 
     def on_apply_limit(self, _button):
         value = self.selected_limit
+        self.jobs.submit("battery limit", lambda: self._write_limit(value),
+                         lambda result: self._finish_limit(value, result))
+
+    @staticmethod
+    def _write_limit(value):
         result = command(["asusctl", "battery", "limit", str(value)])
-        if result.returncode != 0:
-            ok = set_prop("ChargeControlEndThreshold", GLib.Variant("y", value))
-            if not ok:
-                error = (result.stderr or result.stdout).strip() or "asusd unavailable"
-                self.limit_feedback.set_text(f"Apply failed: {error}")
-                self.toast("Could not apply battery limit")
-                return
-        confirmed = read_limit()
-        self.refresh()
+        if result.returncode != 0 and not set_prop("ChargeControlEndThreshold", GLib.Variant("y", value)):
+            return read_limit(), (result.stderr or result.stdout).strip() or "asusd unavailable"
+        return read_limit(), None
+
+    def _finish_limit(self, value, result):
+        confirmed, error = result
+        self._show_limit(confirmed)
+        if error:
+            self.limit_feedback.set_text(f"Apply failed: {error}")
+            self.toast("Could not apply battery limit")
+            return
         if confirmed == value:
             self.limit_feedback.set_text(f"Applied and verified: stop charging at {value}%.")
             self.toast(f"Battery limit applied · {value}% verified")
@@ -267,7 +274,10 @@ class BatteryPage:
         return
 
     def on_oneshot(self, _button):
-        result = command(["asusctl", "battery", "oneshot"])
+        self.jobs.submit("one-time charge", lambda: command(["asusctl", "battery", "oneshot"]),
+                         self._finish_oneshot, periodic=True)
+
+    def _finish_oneshot(self, result):
         if result.returncode == 0:
             self.toast("One-time full charge requested")
         else:

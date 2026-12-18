@@ -31,6 +31,10 @@ class SystemConfigurationPage:
 
     def _on_tab_clicked(self, _button, destination):
         self.system_config_stack.set_visible_child_name(destination)
+        if destination == "gpu":
+            self.refresh_gpu_state()
+        elif destination == "lighting" and not self.jobs.busy("brightness"):
+            self.refresh_lighting_state()
         for name, button in self.system_config_tabs.items():
             button.remove_css_class("selected")
             if name == destination:

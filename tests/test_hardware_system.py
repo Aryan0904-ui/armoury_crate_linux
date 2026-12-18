@@ -270,6 +270,56 @@ class GpuTelemetryTests(unittest.TestCase):
             self.assertIsNone(telemetry["voltage"])
 
 
+class CompatibilityTests(unittest.TestCase):
+    def test_capacity_only_bat0(self):
+        def read(path, default):
+            return {"capacity": "76", "status": "Discharging"}.get(path.split("/")[-1], default)
+        with patch.object(system.glob, "glob", return_value=["/sys/class/power_supply/BAT0"]), \
+             patch.object(system, "text", side_effect=read):
+            self.assertEqual(system.read_battery_state(), (76, "Discharging", None))
+
+    def sample(self, paths, data, installed=True):
+        self.executor = MagicMock()
+        self.read = MagicMock(side_effect=lambda path, default="": data.get(path, default))
+        with patch.object(system.glob, "glob", side_effect=lambda pattern: paths.get(pattern, [])), \
+             patch.object(system, "text", self.read), patch.object(system, "read_thermal", return_value=None), \
+             patch.object(system.shutil, "which", return_value=installed), \
+             patch.object(system, "_nvidia_gpu_executor", self.executor), \
+             patch.object(system, "_nvidia_gpu_future", None), \
+             patch.object(system, "_nvidia_gpu_last_started", -10), \
+             patch.object(system, "_nvidia_gpu_cache", {"vendor": "nvidia"}), \
+             patch.object(system, "_nvidia_gpu_cache_time", system.time.monotonic()):
+            return system.gpu_telemetry()
+
+    def test_suspended_nvidia_is_not_probed_or_shown_from_cache(self):
+        card = "/sys/class/drm/card1/device"
+        for state in ("suspended", "suspending", "resuming"):
+            result = self.sample({"/sys/class/drm/card*/device": [card]},
+                                 {card + "/vendor": "0x10de", card + "/power/runtime_status": state})
+            self.executor.submit.assert_not_called()
+            self.assertIsNone(result["vendor"])
+            self.assertEqual(self.read.call_count, 2)
+
+    def test_present_gpu_and_missing_tool(self):
+        card = "/sys/class/drm/card0/device"
+        paths = {"/sys/class/drm/card*/device": [card]}
+        self.sample(paths, {card + "/vendor": "0x10de"}, installed=False)
+        self.executor.submit.assert_not_called()
+        self.sample(paths, {card + "/vendor": "0x10de", card + "/power/runtime_status": "active"})
+        self.executor.submit.assert_called_once_with(system._query_nvidia_gpu)
+
+    def test_no_nvidia(self):
+        self.sample({}, {})
+        self.executor.submit.assert_not_called()
+
+    def test_nvidia_without_drm(self):
+        paths = {"/proc/driver/nvidia/gpus/*": ["/proc/driver/nvidia/gpus/0000:01:00.0"]}
+        self.sample(paths, {"/sys/bus/pci/devices/0000:01:00.0/power/runtime_status": "suspended"})
+        self.executor.submit.assert_not_called()
+        self.sample(paths, {})
+        self.executor.submit.assert_called_once()
+
+
 class HelperTests(unittest.TestCase):
     def test_format_bytes(self):
         self.assertEqual(system.format_bytes(None), "Unavailable")

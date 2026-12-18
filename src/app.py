@@ -10,6 +10,8 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 from config import APP_ID
 from styles import CSS
 from window import ArmouryWindow
+from hardware.system import shutdown_telemetry
+from pages.gpu import shutdown_gpu_worker
 
 
 class ArmouryApplication(Adw.Application):
@@ -32,4 +34,8 @@ def main():
     Gtk.StyleContext.add_provider_for_display(
         Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_USER
     )
-    return ArmouryApplication().run(sys.argv)
+    try:
+        return ArmouryApplication().run(sys.argv)
+    finally:
+        shutdown_gpu_worker()
+        shutdown_telemetry()

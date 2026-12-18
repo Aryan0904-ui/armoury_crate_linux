@@ -11,17 +11,16 @@ from config import (
     PROFILE_IDS, TELEMETRY_REFRESH_SECONDS,
 )
 from components.widgets import asus_image, label, page_heading
+from hardware.jobs import HardwareJobs
 from hardware.asus import (
-    command, fan_hwmon, fan_read, get_prop, int_or_none,
-    nearest_charge_limit, power_adapter_online, read_limit, read_profile,
+    command, fan_hwmon, fan_read, get_prop,
+    nearest_charge_limit, power_adapter_online, read_limit, read_profile, profile_from_value,
     rpm, set_prop, system_bus,
 )
 from hardware.system import (
-    cpu_freq_ghz, cpu_max_freq_ghz, cpu_model, cpu_usage_percent, cpu_voltage_mv,
-    disk_usage, gpu_memory_freq_mhz, gpu_names, gpu_power_watts, gpu_telemetry,
-    gpu_usage_percent, gpu_voltage_mv, os_pretty_name, pretty_product_name,
-    read_battery_state, read_memory, read_thermal, text,
-    shutdown_telemetry,
+    cpu_freq_ghz, cpu_max_freq_ghz, cpu_usage_percent, cpu_voltage_mv,
+    disk_usage, gpu_memory_freq_mhz, gpu_names, gpu_telemetry,
+    pretty_product_name, read_battery_state, read_memory, read_thermal, text,
 )
 from styles import CSS
 from pages.dashboard import DashboardPage
@@ -74,7 +73,7 @@ class ArmouryWindow(
         self.header_title.set_wrap(False)
         self.header_title.set_ellipsize(0)
         header.set_title_widget(self.header_title)
-        self.clock_status = label("●  SYSTEM CONNECTED", "status-dot")
+        self.clock_status = label("●  CHECKING SYSTEM", "status-dot")
         end_box = Gtk.Box(spacing=8)
         end_box.set_valign(Gtk.Align.CENTER)
         end_box.append(self.clock_status)
@@ -83,11 +82,14 @@ class ArmouryWindow(
         end_box.append(refresh)
         header.pack_end(end_box)
         self.set_titlebar(header)
+        self.jobs = HardwareJobs(GLib.idle_add, self.toast)
+        self.closed_for_updates = False
         self.build_pages()
         self.telemetry_timer_id = GLib.timeout_add_seconds(
             max(1, round(TELEMETRY_REFRESH_SECONDS)), self.refresh_timer
         )
         self.refresh()
+        self.jobs.submit("graphics detection", gpu_names, self._show_graphics)
 
     def do_close_request(self):
         """Cancel periodic callbacks before GTK tears down the window."""
@@ -96,7 +98,8 @@ class ArmouryWindow(
             if source_id:
                 GLib.source_remove(source_id)
                 setattr(self, attribute, None)
-        shutdown_telemetry()
+        self.closed_for_updates = True
+        self.jobs.close()
         return False
 
     def add_page(self, name, title, icon_file, fallback_icon, builder):
@@ -183,10 +186,16 @@ class ArmouryWindow(
         if not button.get_active():
             return
         self.stack.set_visible_child_name(name)
-        if name == "lighting" and hasattr(self, "refresh_lighting_state"):
-            self.refresh_lighting_state()
-        if name == "gpu" and hasattr(self, "refresh_gpu_state"):
-            self.refresh_gpu_state()
+        if hasattr(self, "telemetry_timer_id"):
+            self.refresh()
+            if name == "device":
+                self.refresh_device_monitor(force=True)
+        if name == "system":
+            tab = self.system_config_stack.get_visible_child_name()
+            if tab == "lighting" and not self.jobs.busy("brightness"):
+                self.refresh_lighting_state()
+            elif tab == "gpu":
+                self.refresh_gpu_state()
         self.header_title.set_text("Armoury Crate")
         for key, other in self.nav_buttons.items():
             if key != name and other.get_active():
@@ -226,15 +235,42 @@ class ArmouryWindow(
             else:
                 button.remove_css_class("active")
 
-    def refresh(self, profile=None):
-        # While a profile change is still propagating through PPD/TuneD to the
-        # firmware (~1s), show what the user asked for instead of stale state.
-        if self.pending_profile is not None:
-            profile = self.pending_profile
-        elif profile is None:
-            profile = read_profile()
-        self.update_profile_styles(profile)
-        limit = read_limit()
+    def _show_graphics(self, names):
+        self.graphics_names = names
+        labels = [name for name in reversed(names) if name != "Integrated graphics"]
+        self.graphics_label.set_text(" · ".join(dict.fromkeys(labels)) or "Integrated graphics")
+
+    @staticmethod
+    def _read_status(include_limit):
+        raw = get_prop("PlatformProfile")
+        limit = read_limit() if include_limit else None
+        return profile_from_value(raw), raw is not None, limit, include_limit
+
+    def refresh(self, *, periodic=False):
+        if self.closed_for_updates:
+            return
+        page = self.stack.get_visible_child_name()
+        self.jobs.submit("status", lambda: self._read_status(page == "battery"),
+                         self._show_status, periodic=periodic)
+        if page == "home":
+            self._refresh_dashboard()
+        elif page == "battery":
+            self._refresh_battery()
+
+    def _show_status(self, sample):
+        profile, connected, limit, include_limit = sample
+        if self.pending_profile is None and not self.jobs.busy("profile"):
+            self.update_profile_styles(profile)
+        self.clock_status.set_text("●  SYSTEM CONNECTED" if connected else "●  SYSTEM UNAVAILABLE")
+        if connected:
+            self.clock_status.remove_css_class("off")
+        else:
+            self.clock_status.add_css_class("off")
+        if not include_limit or self.jobs.busy("battery limit"):
+            return
+        self._show_limit(limit)
+
+    def _show_limit(self, limit):
         shown_limit = f"{limit}%" if limit is not None else "Not available"
         self.battery_status_value.set_text(shown_limit)
         if limit is not None:
@@ -247,106 +283,110 @@ class ArmouryWindow(
                 )
         else:
             self.limit_feedback.set_text("No battery charge threshold was found. Check that asusctl and the ASUS kernel module are available.")
+
+    def _refresh_dashboard(self):
         hwmon = fan_hwmon()
         cpu = fan_read(hwmon, "fan1_input")
         gpu_fan = fan_read(hwmon, "fan2_input")
-        if hasattr(self, "dashboard_values"):
-            cpu_temp = read_thermal("acpitz")
-            gpu = gpu_telemetry()
-            gpu_temp = gpu["temperature"] or read_thermal("amdgpu") or read_thermal("nvidia")
-            freq = cpu_freq_ghz()
-            total_gb, free_gb, used_pct = disk_usage()
-            cpu_usage = cpu_usage_percent()
-            gpu_usage = gpu["usage"]
-            self.cpu_temperature = cpu_temp
-            self.cpu_gauge.queue_draw()
-            self.dashboard_gauge_value.set_text(f"{cpu_temp:.0f} °C" if cpu_temp is not None else "— °C")
-            max_freq = cpu_max_freq_ghz()
-            freq_text = f"{freq * 1000:.0f} / {max_freq * 1000:.0f} MHz" if freq and max_freq else (f"{freq * 1000:.0f} MHz" if freq else "Unavailable")
-            self.dashboard_values["cpu_frequency"].set_text(freq_text)
-            self.dashboard_stat_meter_values["cpu_frequency"] = freq * 1000 if freq else None
-            self.dashboard_stat_meters["cpu_frequency"].queue_draw()
-            self.dashboard_values["cpu_usage"].set_text(f"{cpu_usage:.0f}%" if cpu_usage is not None else "Sampling…")
-            self.dashboard_stat_meter_values["cpu_usage"] = cpu_usage
-            self.dashboard_stat_meters["cpu_usage"].queue_draw()
-            self.dashboard_values["cpu_temperature"].set_text(f"{cpu_temp:.0f} °C" if cpu_temp is not None else "Unavailable")
-            cpu_voltage = cpu_voltage_mv()
-            self.dashboard_values["cpu_voltage"].set_text(
-                f"{cpu_voltage} mV" if cpu_voltage is not None else "Unavailable"
+        cpu_temp = read_thermal("acpitz")
+        if cpu_temp is None:
+            cpu_temp = read_thermal("k10temp") or read_thermal("coretemp")
+        gpu = gpu_telemetry()
+        gpu_temp = gpu["temperature"]
+        freq = cpu_freq_ghz()
+        total_gb, free_gb, used_pct = disk_usage()
+        cpu_usage = cpu_usage_percent()
+        gpu_usage = gpu["usage"]
+        self.cpu_temperature = cpu_temp
+        self.cpu_gauge.queue_draw()
+        self.dashboard_gauge_value.set_text(f"{cpu_temp:.0f} °C" if cpu_temp is not None else "— °C")
+        max_freq = cpu_max_freq_ghz()
+        freq_text = f"{freq * 1000:.0f} / {max_freq * 1000:.0f} MHz" if freq and max_freq else (f"{freq * 1000:.0f} MHz" if freq else "Unavailable")
+        self.dashboard_values["cpu_frequency"].set_text(freq_text)
+        self.dashboard_stat_meter_values["cpu_frequency"] = freq * 1000 if freq else None
+        self.dashboard_stat_meters["cpu_frequency"].queue_draw()
+        self.dashboard_values["cpu_usage"].set_text(f"{cpu_usage:.0f}%" if cpu_usage is not None else "Sampling…")
+        self.dashboard_stat_meter_values["cpu_usage"] = cpu_usage
+        self.dashboard_stat_meters["cpu_usage"].queue_draw()
+        self.dashboard_values["cpu_temperature"].set_text(f"{cpu_temp:.0f} °C" if cpu_temp is not None else "Unavailable")
+        cpu_voltage = cpu_voltage_mv()
+        self.dashboard_values["cpu_voltage"].set_text(
+            f"{cpu_voltage} mV" if cpu_voltage is not None else "Unavailable"
+        )
+        self.dashboard_cpu_usage.set_text(f"{cpu_usage:.0f}%" if cpu_usage is not None else "Sampling…")
+        self.dashboard_stat_meter_values["cpu_usage_card"] = cpu_usage
+        self.dashboard_cpu_usage_bar.queue_draw()
+        self.dashboard_values["gpu_temperature"].set_text(f"{gpu_temp:.0f} °C" if gpu_temp is not None else "Unavailable")
+        self.dashboard_values["gpu_usage"].set_text(f"{gpu_usage:.0f}%" if gpu_usage is not None else "Unavailable")
+        self.dashboard_stat_meter_values["gpu_usage"] = gpu_usage
+        self.dashboard_stat_meters["gpu_usage"].queue_draw()
+        gpu_frequency = gpu["frequency"]
+        self.dashboard_values["gpu_frequency"].set_text(
+            f"{gpu_frequency:.0f} MHz" if gpu_frequency is not None else "Unavailable"
+        )
+        self.dashboard_stat_meter_values["gpu_frequency"] = gpu_frequency
+        self.dashboard_stat_meters["gpu_frequency"].queue_draw()
+        memory_frequency = gpu.get("memory_frequency") or (gpu_memory_freq_mhz() if gpu.get("vendor") == "amd" else None)
+        self.dashboard_values["gpu_memory_frequency"].set_text(
+            f"{memory_frequency} MHz" if memory_frequency is not None else "Unavailable"
+        )
+        gpu_voltage = gpu.get("voltage")
+        self.dashboard_values["gpu_voltage"].set_text(
+            f"{gpu_voltage} mV" if gpu_voltage is not None else "Unavailable"
+        )
+        gpu_power = gpu.get("power")
+        vendor = gpu.get("vendor", "")
+        power_label = "AMD PPT" if vendor == "amd" else "TGP"
+        self.dashboard_values["gpu_tgp"].set_text(
+            f"{gpu_power:.1f} W ({power_label})" if gpu_power is not None else "Unavailable"
+        )
+        self.dashboard_gpu_usage.set_text(f"{gpu_usage:.0f}%" if gpu_usage is not None else "Unavailable")
+        self.dashboard_stat_meter_values["gpu_usage_card"] = gpu_usage
+        self.dashboard_gpu_usage_bar.queue_draw()
+        for key, speed in (("cpu_fan", cpu), ("gpu_fan", gpu_fan)):
+            self.dashboard_values[key].set_text(rpm(speed))
+            self.dashboard_fan_details[key].set_text(
+                f"{max(0, min(6000, speed)) / 60:.0f}% max" if speed is not None else "Fan speed unavailable"
             )
-            self.dashboard_cpu_usage.set_text(f"{cpu_usage:.0f}%" if cpu_usage is not None else "Sampling…")
-            self.dashboard_stat_meter_values["cpu_usage_card"] = cpu_usage
-            self.dashboard_cpu_usage_bar.queue_draw()
-            self.dashboard_values["gpu_temperature"].set_text(f"{gpu_temp:.0f} °C" if gpu_temp is not None else "Unavailable")
-            self.dashboard_values["gpu_usage"].set_text(f"{gpu_usage:.0f}%" if gpu_usage is not None else "Unavailable")
-            self.dashboard_stat_meter_values["gpu_usage"] = gpu_usage
-            self.dashboard_stat_meters["gpu_usage"].queue_draw()
-            gpu_frequency = gpu["frequency"]
-            self.dashboard_values["gpu_frequency"].set_text(
-                f"{gpu_frequency:.0f} MHz" if gpu_frequency is not None else "Unavailable"
+            self.dashboard_resource_usage[key] = (
+                max(0, min(6000, speed)) / 6000 if speed is not None else 0.0
             )
-            self.dashboard_stat_meter_values["gpu_frequency"] = gpu_frequency
-            self.dashboard_stat_meters["gpu_frequency"].queue_draw()
-            memory_frequency = gpu.get("memory_frequency") or (gpu_memory_freq_mhz() if gpu.get("vendor") == "amd" else None)
-            self.dashboard_values["gpu_memory_frequency"].set_text(
-                f"{memory_frequency} MHz" if memory_frequency is not None else "Unavailable"
+            self.dashboard_fan_gauges[key].queue_draw()
+        memory_total, memory_available = read_memory()
+        if memory_total is not None and memory_available is not None:
+            memory_used = memory_total - memory_available
+            memory_percent = memory_used / memory_total * 100 if memory_total else 0
+            self.dashboard_resource_values["ram"].set_text(f"{memory_percent:.1f}%")
+            self.dashboard_resource_details["ram"].set_text(
+                f"{memory_used / 1048576:.1f}/{memory_total / 1048576:.1f} GB"
             )
-            gpu_voltage = gpu.get("voltage")
-            self.dashboard_values["gpu_voltage"].set_text(
-                f"{gpu_voltage} mV" if gpu_voltage is not None else "Unavailable"
-            )
-            gpu_power = gpu.get("power")
-            vendor = gpu.get("vendor", "")
-            power_label = "AMD PPT" if vendor == "amd" else "TGP"
-            self.dashboard_values["gpu_tgp"].set_text(
-                f"{gpu_power:.1f} W ({power_label})" if gpu_power is not None else "Unavailable"
-            )
-            self.dashboard_gpu_usage.set_text(f"{gpu_usage:.0f}%" if gpu_usage is not None else "Unavailable")
-            self.dashboard_stat_meter_values["gpu_usage_card"] = gpu_usage
-            self.dashboard_gpu_usage_bar.queue_draw()
-            for key, speed in (("cpu_fan", cpu), ("gpu_fan", gpu_fan)):
-                self.dashboard_values[key].set_text(rpm(speed))
-                self.dashboard_fan_details[key].set_text(
-                    f"{max(0, min(6000, speed)) / 60:.0f}% max" if speed is not None else "Fan speed unavailable"
-                )
-                self.dashboard_resource_usage[key] = (
-                    max(0, min(6000, speed)) / 6000 if speed is not None else 0.0
-                )
-                self.dashboard_fan_gauges[key].queue_draw()
-            memory_total, memory_available = read_memory()
-            if memory_total is not None and memory_available is not None:
-                memory_used = memory_total - memory_available
-                memory_percent = memory_used / memory_total * 100 if memory_total else 0
-                self.dashboard_resource_values["ram"].set_text(f"{memory_percent:.1f}%")
-                self.dashboard_resource_details["ram"].set_text(
-                    f"{memory_used / 1048576:.1f}/{memory_total / 1048576:.1f} GB"
-                )
-                self.dashboard_resource_usage["ram"] = memory_percent / 100
-                self.dashboard_resource_meters["ram"].queue_draw()
-            storage_used_gb = total_gb - free_gb
-            self.dashboard_resource_values["storage"].set_text(f"{used_pct:.0f}%")
-            self.dashboard_resource_details["storage"].set_text(
-                f"{storage_used_gb:.1f}/{total_gb:.1f} GB"
-            )
-            self.dashboard_resource_usage["storage"] = used_pct / 100
-            self.dashboard_resource_meters["storage"].queue_draw()
-            battery_level, battery_status, battery_eta = read_battery_state()
-            battery_label = f"{battery_level}% · {battery_status}" if battery_level is not None else "Unavailable"
-            self.dashboard_battery_value.set_text(battery_label)
-            self.dashboard_battery_level = battery_level
-            self.dashboard_battery_icon.queue_draw()
-            if battery_status == "Full":
-                estimate_label = "Fully charged"
-            elif battery_eta is None:
-                estimate_label = "Time estimate unavailable"
-            else:
-                hours, minutes = divmod(battery_eta, 60)
-                duration = f"{hours}h {minutes:02d}m" if hours else f"{minutes}m"
-                suffix = "to full" if battery_status == "Charging" else "remaining"
-                estimate_label = f"Estimated {duration} {suffix}"
-            self.dashboard_battery_eta.set_text(estimate_label)
-        level = int_or_none(text("/sys/class/power_supply/BAT1/capacity", ""))
-        status = text("/sys/class/power_supply/BAT1/status", "Battery status unavailable")
+            self.dashboard_resource_usage["ram"] = memory_percent / 100
+            self.dashboard_resource_meters["ram"].queue_draw()
+        storage_used_gb = total_gb - free_gb
+        self.dashboard_resource_values["storage"].set_text(f"{used_pct:.0f}%")
+        self.dashboard_resource_details["storage"].set_text(
+            f"{storage_used_gb:.1f}/{total_gb:.1f} GB"
+        )
+        self.dashboard_resource_usage["storage"] = used_pct / 100
+        self.dashboard_resource_meters["storage"].queue_draw()
+        battery_level, battery_status, battery_eta = read_battery_state()
+        battery_label = f"{battery_level}% · {battery_status}" if battery_level is not None else "Unavailable"
+        self.dashboard_battery_value.set_text(battery_label)
+        self.dashboard_battery_level = battery_level
+        self.dashboard_battery_icon.queue_draw()
+        if battery_status == "Full":
+            estimate_label = "Fully charged"
+        elif battery_eta is None:
+            estimate_label = "Time estimate unavailable"
+        else:
+            hours, minutes = divmod(battery_eta, 60)
+            duration = f"{hours}h {minutes:02d}m" if hours else f"{minutes}m"
+            suffix = "to full" if battery_status == "Charging" else "remaining"
+            estimate_label = f"Estimated {duration} {suffix}"
+        self.dashboard_battery_eta.set_text(estimate_label)
+
+    def _refresh_battery(self):
+        level, status, _ = read_battery_state()
         self.battery_level_value.set_text(f"{level}% · {status}" if level is not None else status)
         adapter_online = power_adapter_online()
         self.battery_power_value.set_text(
@@ -363,37 +403,33 @@ class ArmouryWindow(
         }.get(normalized_status, status)
         self.battery_charge_value.set_text(charge_state)
         self.battery_control_value.set_text("Firmware controlled")
-        brightness = int_or_none(text("/sys/class/leds/asus::kbd_backlight/brightness", ""))
-        if brightness is not None and 0 <= brightness <= 3 and hasattr(self, "brightness_scale"):
-            self.syncing_brightness = True
-            self.brightness_scale.set_value(brightness)
-            self.syncing_brightness = False
-            self.last_brightness_level = brightness
-            brightness_label = ("Off", "Low", "Medium", "High")[brightness]
-            self.brightness_value_label.set_text(f"{brightness_label} · {round(brightness * 100 / 3)}%")
-            self.brightness_feedback.set_text(
-                f"Current keyboard backlight: {brightness_label}."
-            )
-        device_name = pretty_product_name(text("/sys/class/dmi/id/product_name", "ASUS laptop"))
-        if hasattr(self, "hero_device"):
-            self.hero_device.set_text(device_name)
-        connected = get_prop("PlatformProfile") is not None
-        self.clock_status.set_text("●  SYSTEM CONNECTED" if connected else "●  SYSTEM UNAVAILABLE")
-        if connected:
-            self.clock_status.remove_css_class("off")
-        else:
-            self.clock_status.add_css_class("off")
-        return True
 
     def refresh_timer(self):
-        self.refresh()
+        if self.get_mapped():
+            self.refresh(periodic=True)
         return GLib.SOURCE_CONTINUE
 
     def on_refresh(self, _button):
         self.refresh()
-        self.toast("Status refreshed")
+        page = self.stack.get_visible_child_name()
+        if page == "device":
+            self.refresh_device_monitor(force=True)
+        elif page == "system":
+            if self.system_config_stack.get_visible_child_name() == "gpu":
+                self.refresh_gpu_state()
+            elif self.system_config_stack.get_visible_child_name() == "lighting" and not self.jobs.busy("brightness"):
+                self.refresh_lighting_state()
 
     def on_profile_clicked(self, _button, name):
+        if self.profile_timer_id is not None:
+            GLib.source_remove(self.profile_timer_id)
+            self.profile_timer_id = None
+        self.pending_profile = None
+        self.jobs.submit("profile", lambda: self._set_profile(name),
+                         lambda result: self._profile_applied(name, result))
+
+    @staticmethod
+    def _set_profile(name):
         # Use asusctl first so the ASUS profile manager applies its matching
         # power and fan policy. Fall back to the desktop profile service on
         # systems where asusd is unavailable.
@@ -417,25 +453,32 @@ class ArmouryWindow(
 
         if not applied:
             applied = set_prop("PlatformProfile", GLib.Variant("u", PROFILE_IDS[name]))
+        return applied, error
+
+    def _profile_applied(self, name, result):
+        applied, error = result
         if not applied:
             self.toast(f"Could not select {name}: {error or 'ASUS profile service is unavailable'}")
             self.refresh()
             return
         # The firmware takes up to ~1s to report the new profile; highlight the
         # requested card now and confirm after the change has propagated.
-        if self.profile_timer_id is not None:
-            GLib.source_remove(self.profile_timer_id)
         self.pending_profile = name
+        self.update_profile_styles(name)
         self.profile_timer_id = GLib.timeout_add(1500, self.verify_profile, name)
-        self.refresh()
 
     def verify_profile(self, name):
         self.profile_timer_id = None
+        self.jobs.submit("profile verification", read_profile,
+                         lambda current: self._verified_profile(name, current))
+        return False
+
+    def _verified_profile(self, name, current):
+        if self.pending_profile != name:
+            return
         self.pending_profile = None
-        current = read_profile()
-        self.refresh(profile=current)
+        self.update_profile_styles(current)
         if current == name:
             self.toast(f"{name} mode selected · ASUS firmware confirmed")
         else:
             self.toast(f"Requested {name}; system currently reports {current}")
-        return False

@@ -45,9 +45,7 @@ class DashboardPage:
         system_heading.add_css_class("dashboard-system-heading")
         system_strip.append(system_heading)
         device_name = pretty_product_name(text("/sys/class/dmi/id/product_name", "ASUS laptop"))
-        dgpu, igpu = gpu_names()
-        graphics_names = [name for name in (igpu, dgpu) if name != "Integrated graphics"]
-        graphics_name = " · ".join(dict.fromkeys(graphics_names)) or "Integrated graphics"
+        graphics_name = "Detecting…"
         system_details = (
             ("DEVICE", device_name, "computer-symbolic"),
             ("PROCESSOR", cpu_model(), "utilities-system-monitor-symbolic"),
@@ -67,6 +65,8 @@ class DashboardPage:
             icon.add_css_class("dashboard-info-icon")
             detail.append(icon)
             info_value = label(value, "dashboard-info-value")
+            if title == "GRAPHICS":
+                self.graphics_label = info_value
             info_value.set_ellipsize(2)
             detail.append(info_value)
             item.append(detail)
@@ -552,4 +552,8 @@ class DashboardPage:
         context.show_text("CPU")
 
     def on_dashboard_navigate(self, _button, page):
-        self.nav_buttons[page].set_active(True)
+        if page in ("gpu", "lighting"):
+            self.nav_buttons["system"].set_active(True)
+            self._on_tab_clicked(self.system_config_tabs[page], page)
+        else:
+            self.nav_buttons[page].set_active(True)

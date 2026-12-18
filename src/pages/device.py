@@ -13,7 +13,7 @@ from components.widgets import label
 from hardware.asus import fan_hwmon, fan_read, rpm
 from hardware.system import (
     cpu_freq_ghz, cpu_max_freq_ghz, cpu_model, cpu_topology, cpu_usage_percent,
-    format_bytes, gpu_names, gpu_telemetry, integrated_gpu_telemetry, memory_details,
+    format_bytes, gpu_telemetry, integrated_gpu_telemetry, memory_details,
     read_disk_active_ms, read_disk_io_bytes, read_thermal, storage_devices,
     storage_smart_refreshing,
     top_processes,
@@ -86,7 +86,6 @@ class DevicePage:
         content.append(self.device_content_stack)
         self.device_tab_buttons["monitor"].set_active(True)
         self.on_device_level_changed(self.device_level_dropdown, None)
-        self.refresh_device_monitor()
         self.device_timer_id = GLib.timeout_add_seconds(
             max(1, round(DEVICE_MONITOR_REFRESH_SECONDS)), self.refresh_device_monitor
         )
@@ -300,7 +299,6 @@ class DevicePage:
         storage_card, self.device_storage_box = self._device_storage_card()
         grid.attach(storage_card, 0, 2, 2, 1)
         page.append(grid)
-        self._refresh_device_details()
         return page
 
     def _device_detail_card(self, title, names, icon_name, wide=False):
@@ -369,7 +367,7 @@ class DevicePage:
         available_bytes = available * 1024 if available is not None else None
         gpu = gpu_telemetry()
         integrated_gpu = integrated_gpu_telemetry()
-        dgpu, igpu = gpu_names()
+        dgpu, igpu = getattr(self, "graphics_names", ("Detecting…", "Detecting…"))
         temp = gpu.get("temperature")
         active_gpu = gpu.get("vendor") or "Unavailable"
         active_gpu = active_gpu.upper() if active_gpu != "Unavailable" else active_gpu
@@ -598,6 +596,8 @@ class DevicePage:
             if other_key != key:
                 other.set_active(False)
         self.device_content_stack.set_visible_child_name(key)
+        if hasattr(self, "device_timer_id"):
+            self.refresh_device_monitor(force=True)
 
     def on_device_level_changed(self, dropdown, _param):
         selected = dropdown.get_selected()
@@ -627,9 +627,24 @@ class DevicePage:
             self.device_recording_label.remove_css_class("resource-recording")
             self.device_recording_label.add_css_class("resource-paused")
 
-    def refresh_device_monitor(self, cpu_sample=None, cpu_sampled=False):
-        if not hasattr(self, "device_history"):
-            return
+    def refresh_device_monitor(self, *, force=False):
+        visible = self.stack.get_visible_child_name() == "device" and (force or self.get_mapped())
+        tab = self.device_content_stack.get_visible_child_name() if visible else None
+        if tab == "applications":
+            self.device_process_refresh_counter += 1
+            if force or self.device_process_refresh_counter % 4 == 1:
+                count = len(self.device_process_rows)
+                self.jobs.submit("applications", lambda: top_processes(count),
+                                 self._show_processes, periodic=not force)
+        elif tab == "details":
+            self.device_details_refresh_counter += 1
+            if force or self.device_details_refresh_counter % 5 == 1:
+                self._refresh_device_details()
+        if tab != "monitor" and not self.device_recording:
+            self.device_cpu_times = None
+            self.device_previous_disk = None
+            self.device_previous_disk_active = None
+            return True
         cpu_usage = self._device_cpu_usage_percent()
         gpu = gpu_telemetry()
         gpu_usage = gpu["usage"]
@@ -703,30 +718,26 @@ class DevicePage:
             minutes, seconds = divmod(elapsed, 60)
             self.device_recording_label.set_text(f"●  RECORDING  {minutes:02d}:{seconds:02d}")
 
-        self.device_process_refresh_counter += 1
-        self.device_details_refresh_counter += 1
-        if self.device_details_refresh_counter % 5 == 1:
-            self._refresh_device_details()
-        if self.device_process_refresh_counter % 4 == 1:
-            self.device_process_summary.set_text("Live · sorted by CPU")
-            processes = top_processes(len(self.device_process_rows))
-            for index, widgets in enumerate(self.device_process_rows):
-                row, icon, name, cpu, ram = widgets
-                if index < len(processes):
-                    process = processes[index]
-                    name.set_text(process["name"])
-                    name.set_tooltip_text(f"{process['name']} · {len(process['pids'])} process(es)")
-                    icon_name = self._application_icon(process["name"])
-                    theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
-                    icon.set_from_icon_name(icon_name if theme.has_icon(icon_name) else "application-x-executable-symbolic")
-                    cpu_value = max(0.0, process["cpu"])
-                    cpu.set_text(f"{cpu_value:.1f}%")
-                    ram.set_text(format_bytes(process["memory"]))
-                    name.set_tooltip_text(f"{process['name']} · {len(process['pids'])} running process(es)")
-                    row.set_visible(True)
-                else:
-                    row.set_visible(False)
         return True
+
+    def _show_processes(self, processes):
+        self.device_process_summary.set_text("Live · sorted by CPU")
+        for index, widgets in enumerate(self.device_process_rows):
+            row, icon, name, cpu, ram = widgets
+            if index < len(processes):
+                process = processes[index]
+                name.set_text(process["name"])
+                name.set_tooltip_text(f"{process['name']} · {len(process['pids'])} process(es)")
+                icon_name = self._application_icon(process["name"])
+                theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+                icon.set_from_icon_name(icon_name if theme.has_icon(icon_name) else "application-x-executable-symbolic")
+                cpu_value = max(0.0, process["cpu"])
+                cpu.set_text(f"{cpu_value:.1f}%")
+                ram.set_text(format_bytes(process["memory"]))
+                name.set_tooltip_text(f"{process['name']} · {len(process['pids'])} running process(es)")
+                row.set_visible(True)
+            else:
+                row.set_visible(False)
 
     def _device_cpu_usage_percent(self):
         try:
@@ -734,7 +745,9 @@ class DevicePage:
                 values = [int(value) for value in stream.readline().split()[1:]]
         except (OSError, ValueError, IndexError):
             return None
-        total = sum(values)
+        if len(values) < 4:
+            return None
+        total = sum(values[:8])
         idle = values[3] + (values[4] if len(values) > 4 else 0)
         previous = self.device_cpu_times
         self.device_cpu_times = total, idle
